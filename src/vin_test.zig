@@ -2565,3 +2565,62 @@ test "pprint filter" {
     }
 
 }
+
+test "pprint filter 2" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const alloc = arena.allocator();
+
+    var env = try vin.Environment.init(alloc, .{});
+    defer env.deinit();
+
+    var array = try vin.valueArray(alloc);
+    try array.append(.fromString("uu"));
+
+    var array2 = try vin.valueArray(alloc);
+    try array2.append(.fromString("jkl"));
+    try array2.append(.fromString("qqw89"));
+    try array2.append(.fromString("ytr35"));
+
+    var array3 = try vin.valueArray(alloc);
+    try array3.append(vin.valueBool(true));
+    try array3.append(vin.valueInt(25));
+    try array3.append(vin.valueFloat(3.25));
+    try array3.append(vin.valueString("ytr35"));
+    try array3.append(vin.valueString("<ytr35"));
+    try array3.append(vin.valueMarkup("<ytr35>"));
+
+    const maps = try vin.valueMaps(alloc, &.{
+        .{ .key = .fromString("lo"), .value = .fromString("kkk") },
+    });
+
+    var dict = try vin.valueNamespaces(alloc);
+    try dict.set(alloc, "arr", try array.asValue());
+    try dict.set(alloc, "arr2", try array.asTupleValue());
+    try dict.set(alloc, "tuple", try array2.asTupleValue());
+    try dict.set(alloc, "arr3", try array3.asValue());
+    try dict.set(alloc, "maps", maps.asValue());
+
+    var data = try vin.valueNamespaces(alloc);
+    try data.set(alloc, "data2", dict.asValue());
+
+    {
+        const ctx = data.asValue();
+        const out = try env.renderTemplateString(
+            \\{{ data2|pprint }}
+        , ctx);
+
+        const check = 
+            \\{
+            \\   'arr': ['uu'],
+            \\   'arr2': ('uu',),
+            \\   'arr3': [True, 25, 3.25, 'ytr35', '<ytr35', '<ytr35>'],
+            \\   'maps': {'lo': 'kkk'},
+            \\   'tuple': ('jkl', 'qqw89', 'ytr35')
+            \\}
+        ;
+        try testing.expectEqualStrings(check, out);
+    }
+
+
+}

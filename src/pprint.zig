@@ -99,6 +99,18 @@ fn srepr(arena: Allocator, v: Value, depth: usize) Error![]const u8 {
             try out.appendSlice(arena, "}");
             return out.items;
         },
+        .namespace => |m| {
+            var out: std.ArrayList(u8) = .empty;
+            try out.appendSlice(arena, "{");
+            for (try sortedPairs(arena, m.pairs.items), 0..) |p, i| {
+                if (i != 0) try out.appendSlice(arena, ", ");
+                try out.appendSlice(arena, try srepr(arena, p.key, depth + 1));
+                try out.appendSlice(arena, ": ");
+                try out.appendSlice(arena, try srepr(arena, p.value, depth + 1));
+            }
+            try out.appendSlice(arena, "}");
+            return out.items;
+        },
         else => return reprBytes(arena, v),
     }
 }
@@ -113,6 +125,7 @@ const Print = struct {
         if (@as(i64, @intCast(cpLen(rep))) > max_width) {
             switch (v) {
                 .map => |m| return self.dict(m.pairs, indent, allowance, level + 1),
+                .namespace => |ns| return self.dict(ns.pairs.items, indent, allowance, level + 1),
                 .list => |xs| {
                     try self.writeBytes("[");
                     try self.items(xs, indent, allowance + 1, level + 1);
@@ -128,6 +141,7 @@ const Print = struct {
                 else => {},
             }
         }
+
         try self.writeBytes(rep);
     }
 
