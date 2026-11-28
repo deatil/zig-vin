@@ -7,7 +7,7 @@ pub const Diagnostic = struct {
     line: usize = 0,
     buf: [512]u8 = undefined,
     len: usize = 0,
-    /// if stop is true, the set wiil return
+    /// if stop is true, the set will return
     stop: bool = false,
 
     pub fn withFilename(self: *Diagnostic, filename: []const u8) void {

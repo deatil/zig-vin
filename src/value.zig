@@ -148,9 +148,9 @@ pub const Dict = struct {
     }
 
     pub fn asValue(self: *Dict) !Value {
-        const pairs = try self.pairs.clone(self.arena);
-        const map: Map = .{ .pairs = pairs.items };
-        return .{ .map = map };
+        var pairs = try self.pairs.clone(self.arena);
+        const new_pairs = try pairs.toOwnedSlice(self.arena);
+        return .{ .map = .{ .pairs = new_pairs } };
     }
 };
 
