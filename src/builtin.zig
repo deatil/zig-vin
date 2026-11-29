@@ -1750,7 +1750,7 @@ fn appendPadded(
     try out.appendSlice(ctx.arena, field);
 }
 
-fn FNewlineToBr(ctx: *Ctx, input: Value, args: Args) Error!Value {
+fn fNewlineToBr(ctx: *Ctx, input: Value, args: Args) Error!Value {
     _ = args;
     const s = try ctx.toStr(input);
     var result = std.ArrayList(u8).empty;
@@ -1996,7 +1996,7 @@ pub const builtin_filters = [_]FilterEntry{
     .{ .name = "filesizeformat", .func = fFilesizeformat },
     .{ .name = "groupby", .func = fGroupby },
     .{ .name = "format", .func = fFormat },
-    .{ .name = "newline_to_br", .func = FNewlineToBr },
+    .{ .name = "newline_to_br", .func = fNewlineToBr },
     .{ .name = "append", .func = fAppend },
     .{ .name = "prepend", .func = fPrepend },
     .{ .name = "replace_first", .func = fReplaceFirst },
