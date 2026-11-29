@@ -626,7 +626,7 @@ fn tag_addstrings_fn(parser: *vin.Parser, rest: []const vin.Token, line: usize, 
     const def = try parser.arena.create(vin.ast.Generic);
     def.* = .{
         .ctx = &h,
-        .renderFn = TestH.test_fn,
+        .render = TestH.test_fn,
         .name = "addstrings",
         .line = line,
     };
@@ -745,7 +745,7 @@ fn tag_addstrings_fn2(parser: *vin.Parser, rest: []const vin.Token, line: usize,
     const def = try parser.arena.create(vin.ast.Generic);
     def.* = .{
         .ctx = &h,
-        .renderFn = TestH2.test_fn,
+        .render = TestH2.test_fn,
         .name = "addstrings",
         .line = line,
     };
