@@ -287,10 +287,9 @@ fn writeFloat(ctx: *Ctx, writer: *Writer, f: f64, spec: FormatSpec) !void {
 
     try writeSign(writer, f < 0 or (f == 0 and std.math.signbit(f)), spec);
 
-    const new_precision = if (conversion == 'g' or conversion == 'G') @max(precision, 1) else precision;
-
     var text2: []u8 = undefined;
     if (conversion == 'g' or conversion == 'G') {
+        const new_precision = @max(precision, 1);
         const fp: f64 = @floatFromInt(@as(i64, @intCast(new_precision)));
         const fp_pow = std.math.pow(f64, 10, fp);
         const f2 = @trunc(f * fp_pow) / fp_pow;

@@ -1595,6 +1595,103 @@ fn fPprint(ctx: *Ctx, input: Value, args: Args) Error!Value {
     return .fromString(result);
 }
 
+fn fNumberFormat(ctx: *Ctx, input: Value, args: Args) Error!Value {
+    const precision_i = try args_mod.intArg(
+        args.get(0, "decimal_places") orelse Value{ .integer = 0 },
+        0,
+    );
+    if (precision_i < 0 or precision_i > 400) return error.BadArgument;
+    const precision: usize = @intCast(precision_i);
+
+    const decimal = try args_mod.strArg(ctx, args, 1, "decimal_point", ".");
+    const separator = try args_mod.strArg(ctx, args, 2, "thousands_sep", ",");
+
+    if (decimal.len == 0) return error.BadArgument;
+
+    const number: f64 = switch (input) {
+        .integer => |i| @floatFromInt(i),
+        .float => |f| f,
+        .boolean => |b| if (b) 1.0 else 0.0,
+        .undef => return error.UndefinedValue,
+        else => return error.TypeMismatch,
+    };
+
+    if (!std.math.isFinite(number)) return error.BadArgument;
+
+    const scale = std.math.pow(f64, 10.0, @as(f64, @floatFromInt(precision)));
+    if (!std.math.isFinite(scale)) return error.OutOfRange;
+
+    const scaled = number * scale;
+    if (!std.math.isFinite(scaled)) return error.OutOfRange;
+
+    const i128_value = if (scaled >= 0)
+        @as(i128, @intFromFloat(@floor(scaled + 0.5)))
+    else
+        @as(i128, @intFromFloat(@ceil(scaled - 0.5)));
+
+    const negative = i128_value < 0;
+    const magnitude: u128 = if (negative)
+        @intCast(-i128_value)
+    else
+        @intCast(i128_value);
+
+    const power: u128 = if (precision == 0) 1 else blk: {
+        var p: u128 = 1;
+        var i: usize = 0;
+        while (i < precision) : (i += 1) {
+            p = std.math.mul(u128, p, 10) catch return error.OutOfRange;
+        }
+        break :blk p;
+    };
+
+    const integer = magnitude / power;
+    const fraction = magnitude % power;
+
+    var out: std.ArrayList(u8) = .empty;
+
+    if (negative and integer != 0 or negative and fraction != 0) {
+        try out.append(ctx.arena, '-');
+    }
+
+    var digits: [128]u8 = undefined;
+    var n: usize = 0;
+    var remaining = integer;
+
+    if (remaining == 0) {
+        digits[0] = '0';
+        n = 1;
+    } else {
+        while (remaining != 0) : (n += 1) {
+            digits[n] = @as(u8, @intCast(remaining % 10)) + '0';
+            remaining /= 10;
+        }
+    }
+
+    while (n > 0) {
+        n -= 1;
+        try out.append(ctx.arena, digits[n]);
+
+        if (n != 0 and n % 3 == 0 and separator.len != 0) {
+            try out.appendSlice(ctx.arena, separator);
+        }
+    }
+
+    if (precision != 0) {
+        try out.appendSlice(ctx.arena, decimal);
+
+        var fraction_digits: [400]u8 = undefined;
+        var frac = fraction;
+        var i: usize = precision;
+        while (i > 0) : (i -= 1) {
+            fraction_digits[i - 1] = @as(u8, @intCast(frac % 10)) + '0';
+            frac /= 10;
+        }
+        try out.appendSlice(ctx.arena, fraction_digits[0..precision]);
+    }
+
+    return Value.fromString(out.items);
+}
+
 pub const builtin_filters = [_]FilterEntry{
     .{ .name = "abs", .func = fAbs },
     .{ .name = "batch", .func = fBatch },
@@ -1660,6 +1757,7 @@ pub const builtin_filters = [_]FilterEntry{
     .{ .name = "truncatewords", .func = fTruncatewords },
     .{ .name = "view_format", .func = fViewformat },
     .{ .name = "pprint", .func = fPprint },
+    .{ .name = "number_format", .func = fNumberFormat },
 };
 
 // tests
