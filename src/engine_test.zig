@@ -189,6 +189,23 @@ test "renderTo writes into a caller-owned writer" {
     try testing.expectEqualStrings("hello world", w.buffered());
 }
 
+test "executeWriter writes into a caller-owned writer" {
+    const gpa = testing.allocator;
+    var env = try vin.Environment.init(gpa, .{});
+    defer env.deinit();
+    var tmpl = try env.parse("hello {{ who }}");
+    defer tmpl.deinit();
+
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const ctx = try vin.valueFrom(arena.allocator(), .{ .who = "world" });
+
+    var buf: [64]u8 = undefined;
+    var w: std.Io.Writer = .fixed(&buf);
+    try tmpl.executeWriter(&w, ctx);
+    try testing.expectEqualStrings("hello world", w.buffered());
+}
+
 test "a runaway render hits the output ceiling instead of the machine" {
     const gpa = testing.allocator;
     var env = try vin.Environment.init(gpa, .{ .max_output_bytes = 1024 });

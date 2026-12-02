@@ -485,6 +485,15 @@ pub const Template = struct {
         return "";
     }
 
+    /// Execute to a freshly allocated buffer owned by the caller.
+    pub fn execute(self: *Template, ctx: Value) RenderError![]u8 {
+        return self.render(ctx);
+    }
+
+    pub fn executeWriter(self: *Template, out: *Writer, ctx: Value) RenderError!void {
+        try self.renderTo(out, ctx);
+    }
+
     /// Render to a freshly allocated buffer owned by the caller.
     pub fn render(self: *Template, context: Value) RenderError![]u8 {
         var aw: Writer.Allocating = .init(self.gpa);
@@ -492,11 +501,6 @@ pub const Template = struct {
 
         try self.renderTo(&aw.writer, context);
         return aw.toOwnedSlice() catch error.OutOfMemory;
-    }
-
-    /// Execute to a freshly allocated buffer owned by the caller.
-    pub fn execute(self: *Template, context: Value) RenderError![]u8 {
-        return self.render(context);
     }
 
     /// Render into `out` backs a scratch arena that is released before
