@@ -75,6 +75,8 @@ pub const Token = struct {
     int: i64 = 0,
     float: f64 = 0,
     line: usize = 1,
+    /// 1-based byte column of the token's first character.
+    col: usize = 1,
 
     pub fn isName(self: Token, n: []const u8) bool {
         return self.kind == .name and mem.eql(u8, self.text, n);
@@ -381,12 +383,14 @@ const Lexer = struct {
         const s = self.src;
         const c = s[p.*];
         const line = self.line;
+        const col = columnAt(s, p.*);
+
         if (c == '"' or c == '\'') return self.lexString(p);
         if (std.ascii.isDigit(c)) return self.lexNumber(p);
         if (c == '_' or std.ascii.isAlphabetic(c)) {
             const start = p.*;
             while (p.* < s.len and (s[p.*] == '_' or std.ascii.isAlphanumeric(s[p.*]))) p.* += 1;
-            return .{ .kind = .name, .text = s[start..p.*], .line = line };
+            return .{ .kind = .name, .text = s[start..p.*], .line = line, .col = col };
         }
 
         const two: []const u8 = if (p.* + 1 < s.len) s[p.* .. p.* + 2] else "";
@@ -401,7 +405,7 @@ const Lexer = struct {
         inline for (pairs) |pr| {
             if (mem.eql(u8, two, pr[0])) {
                 p.* += 2;
-                return .{ .kind = pr[1], .line = line };
+                return .{ .kind = pr[1], .line = line, .col = col };
             }
         }
         const one: Kind = switch (c) {
@@ -435,11 +439,12 @@ const Lexer = struct {
             else => {},
         }
         p.* += 1;
-        return .{ .kind = one, .line = line };
+        return .{ .kind = one, .line = line, .col = col };
     }
 
     fn lexString(self: *Lexer, p: *usize) Error!Token {
         const s = self.src;
+        const col = columnAt(s, p.*);
         const quote = s[p.*];
         const line = self.line;
         var out: std.ArrayList(u8) = .empty;
@@ -489,11 +494,12 @@ const Lexer = struct {
             i += 1;
         }
         p.* = i;
-        return .{ .kind = .string, .text = out.items, .line = line };
+        return .{ .kind = .string, .text = out.items, .line = line, .col = col };
     }
 
     fn lexNumber(self: *Lexer, p: *usize) Error!Token {
         const s = self.src;
+        const col = columnAt(s, p.*);
         const line = self.line;
         const start = p.*;
         if (s[p.*] == '0' and p.* + 1 < s.len and (s[p.* + 1] == 'x' or s[p.* + 1] == 'X' or
@@ -509,7 +515,7 @@ const Lexer = struct {
             while (p.* < s.len and (std.ascii.isAlphanumeric(s[p.*]) or s[p.*] == '_')) p.* += 1;
             const cleaned = try stripUnderscores(self.arena, s[ds..p.*]);
             const v = std.fmt.parseInt(i64, cleaned, base) catch return self.fail("bad integer literal");
-            return .{ .kind = .integer, .int = v, .line = line };
+            return .{ .kind = .integer, .int = v, .line = line, .col = col };
         }
         var is_float = false;
         while (p.* < s.len and (std.ascii.isDigit(s[p.*]) or s[p.*] == '_')) p.* += 1;
@@ -530,10 +536,10 @@ const Lexer = struct {
         const cleaned = try stripUnderscores(self.arena, s[start..p.*]);
         if (is_float) {
             const v = std.fmt.parseFloat(f64, cleaned) catch return self.fail("bad float literal");
-            return .{ .kind = .float, .float = v, .line = line };
+            return .{ .kind = .float, .float = v, .line = line, .col = col };
         }
         const v = std.fmt.parseInt(i64, cleaned, 10) catch return self.fail("integer literal out of range");
-        return .{ .kind = .integer, .int = v, .line = line };
+        return .{ .kind = .integer, .int = v, .line = line, .col = col };
     }
 
     /// Applies `-`/`+`, `trim_blocks` and `lstrip_blocks` to the text pieces
@@ -571,6 +577,18 @@ const Lexer = struct {
                 }
             }
         }
+    }
+
+    /// Returns a 1-based byte column for the source position.
+    fn columnAt(src: []const u8, pos: usize) usize {
+        var col: usize = 1;
+        var i = pos;
+        while (i > 0) {
+            i -= 1;
+            if (src[i] == '\n') break;
+            col += 1;
+        }
+        return col;
     }
 };
 

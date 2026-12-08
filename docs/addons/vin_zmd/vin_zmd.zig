@@ -9,9 +9,9 @@ const vin = @import("zig-vin");
 // 
 // example:
 // {% md %}
-// # 标题
+// # Title
 //
-// 这是 **粗体** 文本。
+// This is **bold** text.
 // {% endmd %}
 const MdContext = struct {
     body: []const vin.Node,

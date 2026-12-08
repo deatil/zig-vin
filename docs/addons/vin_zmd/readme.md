@@ -17,20 +17,20 @@ try env.addTag("md", vin_zmd.tagMd);
 example:
 ~~~html
 {% md %}
-# 标题
+# Title
 ## title = {{ str }}
 
-这是 **粗体** 文本。
+This is **bold** text.
 {% endmd %}
 ~~~
 
 set data example:
 ~~~zig
 const content =
-    \\# 标题
+    \\# Title
     \\## title
     \\
-    \\这是 **粗体** 文本。
+    \\This is **bold** text.
     ;
 ~~~
 
