@@ -108,6 +108,11 @@ pub const Parser = struct {
         return error.TemplateSyntaxError;
     }
 
+    pub fn failAtCol(self: *Parser, line: usize, col: usize, msg: []const u8) Error {
+        self.diag.with(line, "column {d}: {s}", .{ col, msg });
+        return error.TemplateSyntaxError;
+    }
+
     pub fn dupe(self: *Parser, e: Expr) Error!*const Expr {
         const p = try self.arena.create(Expr);
         p.* = e;
@@ -134,10 +139,6 @@ pub const Parser = struct {
     }
 
     pub fn parseBody(self: *Parser, stop: []const []const u8) Error!Body {
-        // Block bodies nest by recursion too — `{% if %}` inside `{% if %}` —
-        // and `renderNodes` walks the result the same way, so the same bound
-        // has to cover them. 16 000 nested `{% if %}` (a 336 KB template)
-        // overflowed the parser's stack before this guard existed.
         try self.nest(if (self.idx < self.pieces.len) self.pieces[self.idx].line else 0);
         defer self.unnest();
         var nodes: std.ArrayList(Node) = .empty;
@@ -915,10 +916,13 @@ pub const Stream = struct {
     }
 
     pub fn expect(self: *Stream, k: lex.Kind, line: usize, comptime msg: []const u8) Error!Token {
-        if (self.peek()) |t| if (t.kind == k) {
-            self.i += 1;
-            return t;
-        };
+        if (self.peek()) |t| {
+            if (t.kind == k) {
+                self.i += 1;
+                return t;
+            }
+            return self.p.failAtCol(t.line, t.col, msg);
+        }
         return self.p.failAt(line, msg);
     }
 
@@ -928,13 +932,18 @@ pub const Stream = struct {
                 self.i += 1;
                 return t;
             };
+
+            return self.p.failAtCol(t.line, t.col, msg);
         }
 
         return self.p.failAt(line, msg);
     }
 
     pub fn expectEnd(self: *Stream, line: usize) Error!void {
-        if (self.i != self.toks.len) return self.p.failAt(line, "trailing tokens in tag");
+        if (self.i != self.toks.len) {
+            const t = self.toks[self.i];
+            return self.p.failAtCol(line, t.col, "trailing tokens in tag");
+        }
     }
 
     pub fn dupe(self: *Stream, e: Expr) Error!*const Expr {
