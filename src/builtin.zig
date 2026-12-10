@@ -2522,10 +2522,11 @@ const IncrementCtx = struct {
 
 fn tagIncrement(
     parser: *parsers.Parser,
+    kw: lexer.Token,
     rest: []const lexer.Token,
-    line: usize,
-    out: *std.ArrayList(ast.Node),
-) parsers.Error!void {
+) parsers.Error!ast.Node {
+    const line = kw.line;
+
     var ts: parsers.Stream = .{ .toks = rest, .p = parser };
     const name = try ts.expect(.name, line, "expected a variable name");
     try ts.expectEnd(line);
@@ -2543,7 +2544,7 @@ fn tagIncrement(
         .line = line,
     };
 
-    try out.append(parser.arena, .{ .generic = def.* });
+    return .{ .generic = def.* };
 }
 
 const DecrementCtx = struct {
@@ -2575,10 +2576,11 @@ const DecrementCtx = struct {
 
 fn tagDecrement(
     parser: *parsers.Parser,
+    kw: lexer.Token,
     rest: []const lexer.Token,
-    line: usize,
-    out: *std.ArrayList(ast.Node),
-) parsers.Error!void {
+) parsers.Error!ast.Node {
+    const line = kw.line;
+
     var ts: parsers.Stream = .{ .toks = rest, .p = parser };
     const name = try ts.expect(.name, line, "expected a variable name");
     try ts.expectEnd(line);
@@ -2596,7 +2598,7 @@ fn tagDecrement(
         .line = line,
     };
 
-    try out.append(parser.arena, .{ .generic = def.* });
+    return .{ .generic = def.* };
 }
 
 const IfChangedCtx = struct {
@@ -2703,10 +2705,11 @@ const IfChangedCtx = struct {
 
 fn tagIfChanged(
     parser: *parsers.Parser,
+    kw: lexer.Token,
     rest: []const lexer.Token,
-    line: usize,
-    out: *std.ArrayList(ast.Node),
-) parsers.Error!void {
+) parsers.Error!ast.Node {
+    const line = kw.line;
+
     var ts: parsers.Stream = .{ .toks = rest, .p = parser };
     var exprs: std.ArrayList(*const ast.Expr) = .empty;
 
@@ -2755,7 +2758,7 @@ fn tagIfChanged(
         .line = line,
     };
 
-    try out.append(parser.arena, .{ .generic = def.* });
+    return .{ .generic = def.* };
 }
 
 pub const builtin_tags = [_]TagEntry{

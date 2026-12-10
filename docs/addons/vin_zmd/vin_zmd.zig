@@ -65,10 +65,10 @@ const MdContext = struct {
 
 pub fn tagMd(
     parser: *vin.Parser,
+    kw: vin.Token,
     rest: []const vin.Token,
-    line: usize,
-    out: *std.ArrayList(vin.Node),
-) vin.CompileError!void {
+) vin.CompileError!vin.Node {
+    const line = kw.line;
     var ts: vin.Stream = .{ .toks = rest, .p = parser };
 
     // {% md article.content %}
@@ -101,5 +101,5 @@ pub fn tagMd(
         .line = line,
     };
 
-    try out.append(parser.arena, .{ .generic = def.* });
+    return .{ .generic = def.* };
 }

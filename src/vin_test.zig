@@ -612,12 +612,14 @@ const TestH = struct {
     }
 };
 
-fn tag_addstrings_fn(parser: *vin.Parser, rest: []const vin.Token, line: usize, out: *std.ArrayList(vin.Node)) vin.CompileError!void {
+fn tag_addstrings_fn(parser: *vin.Parser, kw: vin.Token, rest: []const vin.Token) vin.CompileError!vin.Node {
+    const line = kw.line;
     var ts: vin.Stream = .{ .toks = rest, .p = parser };
     const name = try ts.expect(.name, line, "expected a addstrings name");
     const body = try parser.parseBody(&.{"endaddstrings"});
 
-    var h = TestH{
+    const ctx = try parser.arena.create(TestH);
+    ctx.* = .{
         .line = line,
         .name = name.text,
         .data = body.nodes,
@@ -625,13 +627,13 @@ fn tag_addstrings_fn(parser: *vin.Parser, rest: []const vin.Token, line: usize, 
 
     const def = try parser.arena.create(vin.ast.Generic);
     def.* = .{
-        .ctx = &h,
+        .ctx = ctx,
         .render = TestH.test_fn,
         .name = "addstrings",
         .line = line,
     };
 
-    try out.append(parser.arena, .{ .generic = def.* });
+    return .{ .generic = def.* };
 }
 
 test "Env addTag" {
@@ -731,7 +733,8 @@ const TestH2 = struct {
     }
 };
 
-fn tag_addstrings_fn2(parser: *vin.Parser, rest: []const vin.Token, line: usize, out: *std.ArrayList(vin.Node)) vin.CompileError!void {
+fn tag_addstrings_fn2(parser: *vin.Parser, kw: vin.Token, rest: []const vin.Token) vin.CompileError!vin.Node {
+    const line = kw.line;
     var ts: vin.Stream = .{ .toks = rest, .p = parser };
     const name = try ts.expect(.name, line, "expected a addstrings name");
     const body = try parser.parseBody(&.{"endaddstrings"});
@@ -750,7 +753,7 @@ fn tag_addstrings_fn2(parser: *vin.Parser, rest: []const vin.Token, line: usize,
         .line = line,
     };
 
-    try out.append(parser.arena, .{ .generic = def.* });
+    return .{ .generic = def.* };
 }
 
 test "Env addTag fail 2" {
@@ -801,7 +804,7 @@ test "Env addTag fail 3" {
     try testing.expectError(error.TemplateSyntaxError, out);
 
     const msg = try tpl.getError();
-    try testing.expectEqualStrings("line 1: invalid tag `addstrings`: in template 'b': template nesting deeper than 32", msg);
+    try testing.expectEqualStrings("line 1: invalid tag `addstrings`", msg);
 }
 
 test "Value is and to" {

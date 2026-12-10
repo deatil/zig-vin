@@ -43,7 +43,7 @@ pub const Limits = struct {
     max_nesting_depth: usize = 256,
 };
 
-pub const TagFn = *const fn (parser: *Parser, rest: []const Token, line: usize, out: *std.ArrayList(Node)) Error!void;
+pub const TagFn = *const fn (parser: *Parser, kw: Token, rest: []const Token) Error!Node;
 
 /// How the parser asks the environment whether a filter/test name exists.
 pub const Registry = struct {
@@ -191,13 +191,15 @@ pub const Parser = struct {
         const rest = toks[1..];
 
         if (self.registry.tag(self.registry.ctx, kw.text)) |fn_ptr| {
-            return fn_ptr(self, rest, line, out) catch {
+            const ptr_node = fn_ptr(self, kw, rest) catch {
                 if (self.diag.len > 0) {
                     const msg = try self.arena.dupe(u8, self.diag.message());
                     return self.fail(line, "invalid tag `{s}`: {s}", .{ kw.text, msg });
                 }
                 return self.fail(line, "invalid tag `{s}`", .{kw.text});
             };
+            try out.append(self.arena, ptr_node);
+            return;
         }
 
         if (mem.eql(u8, kw.text, "if")) return self.parseIf(rest, line, out);

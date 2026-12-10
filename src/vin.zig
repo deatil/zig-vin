@@ -161,6 +161,7 @@ pub const Environment = struct {
             try env.tags.put(gpa, e.name, e.func);
         }
 
+        diagn = .{};
         env.diag = &diagn;
 
         return env;
