@@ -2496,9 +2496,9 @@ pub const builtin_methods = [_]MethodEntry{
 const IncrementCtx = struct {
     name: []const u8,
 
-    fn renderFn(ctx: *const anyopaque, render: *anyopaque) ast.Error![]const ast.Node {
+    fn renderFn(ctx: *const anyopaque, render_ctx: *Ctx, _: *Writer) ast.Error!void {
         const self: *const IncrementCtx = @ptrCast(@alignCast(ctx));
-        var r: *renders.Renderer = @ptrCast(@alignCast(render));
+        var r: *renders.Renderer = @ptrCast(@alignCast(render_ctx.user));
 
         const ctx_name = r.arena.print("__vin_increment_{s}", .{self.name}) catch return error.TemplateSyntaxError;
 
@@ -2515,8 +2515,6 @@ const IncrementCtx = struct {
 
         r.environments.put(r.arena, ctx_name, next) catch return error.TemplateSyntaxError;
         r.emit(next, 0) catch return error.TemplateSyntaxError;
-
-        return &.{};
     }
 };
 
@@ -2550,9 +2548,9 @@ fn tagIncrement(
 const DecrementCtx = struct {
     name: []const u8,
 
-    fn renderFn(ctx: *const anyopaque, render: *anyopaque) ast.Error![]const ast.Node {
+    fn renderFn(ctx: *const anyopaque, render_ctx: *Ctx, _: *Writer) ast.Error!void {
         const self: *const DecrementCtx = @ptrCast(@alignCast(ctx));
-        var r: *renders.Renderer = @ptrCast(@alignCast(render));
+        var r: *renders.Renderer = @ptrCast(@alignCast(render_ctx.user));
 
         const ctx_name = r.arena.print("__vin_decrement_{s}", .{self.name}) catch return error.TemplateSyntaxError;
 
@@ -2569,8 +2567,6 @@ const DecrementCtx = struct {
 
         r.environments.put(r.arena, ctx_name, next) catch return error.TemplateSyntaxError;
         r.emit(next, 0) catch return error.TemplateSyntaxError;
-
-        return &.{};
     }
 };
 
@@ -2652,9 +2648,9 @@ const IfChangedCtx = struct {
         return aw.written();
     }
 
-    fn renderFn(ctx: *const anyopaque, render: *anyopaque) ast.Error![]const ast.Node {
+    fn renderFn(ctx: *const anyopaque, render_ctx: *Ctx, _: *Writer) ast.Error!void {
         const self: *const IfChangedCtx = @ptrCast(@alignCast(ctx));
-        var r: *renders.Renderer = @ptrCast(@alignCast(render));
+        var r: *renders.Renderer = @ptrCast(@alignCast(render_ctx.user));
 
         if (r.loop_depth == 0) return error.TemplateSyntaxError;
 
@@ -2679,10 +2675,12 @@ const IfChangedCtx = struct {
             if (changed) {
                 const result = r.arena.alloc(ast.Node, 1) catch return error.TemplateSyntaxError;
                 result[0] = .{ .text = rendered };
-                return result;
+                r.renderNodes(result) catch return error.TemplateSyntaxError;
+                return;
             }
 
-            return self.else_body;
+            r.renderNodes(self.else_body) catch return error.TemplateSyntaxError;
+            return;
         }
 
         const values = r.arena.alloc(Value, self.exprs.len) catch
@@ -2699,7 +2697,8 @@ const IfChangedCtx = struct {
         const changed = previous == null or !value.valueEql(previous.?, current);
         try saveValue(r, key, current, self.line);
 
-        return if (changed) self.body else self.else_body;
+        const v = if (changed) self.body else self.else_body;
+        r.renderNodes(v) catch return error.TemplateSyntaxError;
     }
 };
 

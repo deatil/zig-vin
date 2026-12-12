@@ -1,4 +1,5 @@
 const std = @import("std");
+const Writer = std.Io.Writer;
 const Allocator = std.mem.Allocator;
 const testing = std.testing;
 
@@ -602,13 +603,12 @@ const TestH = struct {
     name: []const u8,
     data: []const vin.Node,
 
-    pub fn test_fn(ctx: *const anyopaque, render: *anyopaque) vin.AstError![]const vin.Node {
+    pub fn test_fn(ctx: *const anyopaque, render_ctx: *vin.Ctx, writer: *Writer) vin.AstError!void {
         const self: *const TestH = @ptrCast(@alignCast(ctx));
-        var r: *vin.Renderer = @ptrCast(@alignCast(render));
+        var r: *vin.Renderer = @ptrCast(@alignCast(render_ctx.user));
 
-        r.emit(.fromString(self.name), self.line) catch return vin.AstError.TemplateSyntaxError;
-
-        return self.data;
+        writer.writeAll(self.name) catch return error.TemplateSyntaxError;
+        r.renderNodes(self.data) catch return error.TemplateSyntaxError;
     }
 };
 
@@ -725,9 +725,8 @@ const TestH2 = struct {
     name: []const u8,
     data: []const vin.Node,
 
-    pub fn test_fn(ctx: *const anyopaque, render: *anyopaque) vin.AstError![]const vin.Node {
+    pub fn test_fn(ctx: *const anyopaque, _: *vin.Ctx, _: *Writer) vin.AstError!void {
         _ = ctx;
-        _ = render;
 
         return error.TemplateSyntaxError;
     }

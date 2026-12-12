@@ -161,6 +161,11 @@ pub const Counting = struct {
         if (self.written > self.limit) return error.OutputTooLarge;
         self.inner.writeAll(bytes) catch return error.OutOfMemory;
     }
+
+    pub fn print(self: *Counting, comptime fmt: []const u8, args: anytype) Error!void {
+        self.written += fmt.len;
+        self.inner.print(fmt, args) catch return error.OutOfMemory;
+    }
 };
 
 pub const Renderer = struct {
@@ -930,14 +935,15 @@ pub const Renderer = struct {
     }
 
     pub fn renderGeneric(self: *Renderer, g: ast.Generic) Error!void {
-        const v = g.render(g.ctx, self) catch |err| {
+        var ctx = self.useCtx();
+        g.render(g.ctx, &ctx, self.out.inner) catch |err| {
             if (self.diag.len > 0) {
                 const msg = try self.arena.dupe(u8, self.diag.message());
                 return self.fail(g.line, "invalid tag `{s}`: {s}", .{ g.name, msg }, err);
             }
+
             return self.fail(g.line, "invalid tag `{s}`", .{g.name}, err);
         };
-        try self.renderNodes(v);
     }
 
     pub fn renderCase(self: *Renderer, c: ast.Case) Error!void {
