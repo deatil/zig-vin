@@ -85,7 +85,7 @@ pub fn main(init: std.process.Init) !void {
     var diag: vin.Diagnostic = .{};
     env.withDiag(&diag);
 
-    const out = env.execute(tpl, ctx) catch {
+    const out = env.renderTemplateString(tpl, ctx) catch {
         const err_msg = try alloc.print("{f}", .{diag});
         std.debug.print("error: {s} \n", .{err_msg});
         return;
@@ -95,6 +95,8 @@ pub fn main(init: std.process.Init) !void {
     std.debug.print("html: {s} \n", .{out});
 }
 ~~~
+
+Get docs [readme](docs/readme.md) .
 
 
 ### Use DirLoader
@@ -106,18 +108,6 @@ const vin = @import("zig-vin");
 pub fn main(init: std.process.Init) !void {
     const io = init.io;
     const alloc = init.arena.allocator();
-
-    const ctx = try vin.valueFrom(alloc, .{
-        .host = "sw1",
-        .interfaces = [_]struct {
-            name: []const u8,
-            address: []const u8,
-            mask: []const u8,
-            shutdown: bool,
-        }{
-            .{ .name = "Gi0/1", .address = "196.56.0.1", .mask = "255.255.255.0", .shutdown = false },
-        },
-    });
 
     const dl: *vin.DirLoader = try .create(
         a, io, 
@@ -131,12 +121,23 @@ pub fn main(init: std.process.Init) !void {
     }, dl.loader());
     defer env.deinit();
 
-    const tpl = "index";
-
     var diag: vin.Diagnostic = .{};
     env.withDiag(&diag);
 
-    const out = env.render(tpl, ctx) catch {
+    const ctx = try vin.valueFrom(alloc, .{
+        .host = "sw1",
+        .interfaces = [_]struct {
+            name: []const u8,
+            address: []const u8,
+            mask: []const u8,
+            shutdown: bool,
+        }{
+            .{ .name = "Gi0/1", .address = "196.56.0.1", .mask = "255.255.255.0", .shutdown = false },
+        },
+    });
+
+    const filename = "index";
+    const out = env.render(filename, ctx) catch {
         const err_msg = try alloc.print("{f}", .{diag});
         std.debug.print("error: {s} \n", .{err_msg});
         return;
