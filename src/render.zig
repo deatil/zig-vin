@@ -1292,6 +1292,24 @@ pub const Renderer = struct {
         return .{ .pos = pos, .kw = kw };
     }
 
+    // Execute node to writer
+    pub fn executeNode(self: *Renderer, nodes: []const Node, writer: *Writer) Error!void {
+        var capture: Counting = .{
+            .inner = writer,
+            .limit = self.out.limit,
+        };
+
+        const previous_out = self.out;
+        self.out = &capture;
+
+        self.renderNodes(nodes) catch {
+            self.out = previous_out;
+            return error.TemplateSyntaxError;
+        };
+
+        self.out = previous_out;
+    }
+
     pub fn useCtx(self: *Renderer) args_mod.Ctx {
         return .{
             .arena = self.arena,

@@ -2623,6 +2623,70 @@ test "pprint filter 2" {
         ;
         try testing.expectEqualStrings(check, out);
     }
+}
 
+const TestE = struct {
+    line: usize,
+    name: []const u8,
+    data: []const vin.Node,
 
+    pub fn test_fn(ctx: *const anyopaque, render_ctx: *vin.Ctx, writer: *Writer) vin.AstError!void {
+        const self: *const TestH = @ptrCast(@alignCast(ctx));
+        var r: *vin.Renderer = @ptrCast(@alignCast(render_ctx.user));
+
+        writer.writeAll(self.name) catch return error.TemplateSyntaxError;
+
+        var buffer: std.Io.Writer.Allocating = .init(r.arena);
+        r.executeNode(self.data, &buffer.writer) catch return error.TemplateSyntaxError;
+        const data1 = buffer.written();
+
+        const data2 = r.arena.print("{s}: {s}", .{ "kkkk", data1 }) catch return error.TemplateSyntaxError;
+
+        writer.writeAll(data2) catch return error.TemplateSyntaxError;
+    }
+};
+
+fn tag_addstrings2_fn(parser: *vin.Parser, kw: vin.Token, rest: []const vin.Token) vin.CompileError!vin.Node {
+    const line = kw.line;
+    var ts: vin.Stream = .{ .toks = rest, .p = parser };
+    const name = try ts.expect(.name, line, "expected a addstrings name");
+    const body = try parser.parseBody(&.{"endaddstrings"});
+
+    const ctx = try parser.arena.create(TestE);
+    ctx.* = .{
+        .line = line,
+        .name = name.text,
+        .data = body.nodes,
+    };
+
+    const def = try parser.arena.create(vin.ast.Generic);
+    def.* = .{
+        .ctx = ctx,
+        .render = TestE.test_fn,
+        .name = "addstrings2",
+        .line = line,
+    };
+
+    return .{ .generic = def.* };
+}
+
+test "Env addTag executeNode" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const alloc = arena.allocator();
+
+    var env = try vin.Environment.init(alloc, .{});
+    defer env.deinit();
+
+    try env.addTag("addstrings", tag_addstrings2_fn);
+
+    var tpl = try env.parse("<>{% addstrings title %}123{% endaddstrings %}");
+    defer tpl.deinit();
+
+    const ctx = try vin.valueFrom(alloc, .{
+        .str = "user",
+    });
+    const out = try tpl.render(ctx);
+
+    try testing.expectEqualStrings("<>titlekkkk: 123", out);
 }
