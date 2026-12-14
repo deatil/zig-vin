@@ -151,7 +151,7 @@ pub fn main(init: std.process.Init) !void {
 
 ### Example
 
-```html
+```jinja
 {% extends 'base' %}
 
 {% import 'macros' as m %}
