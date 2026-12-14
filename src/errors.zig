@@ -16,9 +16,7 @@ pub const ValueError = error{
     InvalidMethod,
     InvalidValue,
     InvalidExec,
-    /// for return diag message
-    DiagInvalidTemplateSyntax,
-    DiagBadArgument,
+    InvalidTemplateSyntax,
 };
 
 pub const CompileError = error{

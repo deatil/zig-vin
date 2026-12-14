@@ -199,6 +199,11 @@ pub const Environment = struct {
         self.diag = diag;
     }
 
+    pub fn resetDiag(self: *Self) void {
+        diagn = .{};
+        self.diag = &diagn;
+    }
+
     /// Register (or replace) a filter. `name` is borrowed and must outlive the
     /// environment.
     pub fn addFilter(self: *Self, name: []const u8, func: FilterFn) Error!void {
@@ -322,7 +327,7 @@ pub const Environment = struct {
 
         if (self.loader) |loader| {
             const source = loader.load(loader.ctx, self.gpa, tpl) catch |err| {
-                d.with(0, "Template '{s}' load fail", .{tpl});
+                d.set(0, "Template '{s}' load fail", .{tpl});
                 return err;
             };
 
@@ -333,7 +338,7 @@ pub const Environment = struct {
             }
         }
 
-        d.with(0, "Template '{s}' not found", .{tpl});
+        d.set(0, "Template '{s}' not found", .{tpl});
         return error.LoaderInvalid;
     }
 
@@ -477,6 +482,11 @@ pub const Template = struct {
         self.diag = diag;
     }
 
+    pub fn resetDiag(self: *Template) void {
+        diagn = .{};
+        self.diag = &diagn;
+    }
+
     pub fn getError(self: Template) ![]const u8 {
         if (self.diag) |d| {
             const err = try self.gpa.print("{f}", .{d});
@@ -542,7 +552,7 @@ pub const Template = struct {
             // to the caller would be the same misclassification a real OOM is
             // not: the machine has memory, this render asked for too much.
             if (e == error.OutOfMemory and budget.exhausted) {
-                d.with(0, "render exceeded max_render_bytes ({d})", .{self.env.options.max_render_bytes});
+                d.set(0, "render exceeded max_render_bytes ({d})", .{self.env.options.max_render_bytes});
                 return error.RenderBudgetExceeded;
             }
             return e;

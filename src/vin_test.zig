@@ -501,8 +501,8 @@ fn addString_fn2(ctx: *vin.Ctx, input: vin.Value, args: vin.Args) vin.ArgsError!
     const in = ctx.toStr(input) catch return error.BadArgument;
 
     if (!std.mem.eql(u8, in, "cycle")) {
-        ctx.diag.with(0, "input error: {s}", .{in});
-        return error.DiagInvalidTemplateSyntax;
+        ctx.diag.set(0, "input error: {s}", .{in});
+        return error.InvalidTemplateSyntax;
     }
 
     const out = try ctx.arena.print("addstr: {s},{s}", .{ n, in });
@@ -530,10 +530,10 @@ test "Env addMethod fail 2" {
     });
     const out = tpl.render(ctx);
 
-    try testing.expectError(error.DiagInvalidTemplateSyntax, out);
+    try testing.expectError(error.InvalidTemplateSyntax, out);
 
     const msg = try alloc.print("{f}", .{diag});
-    try testing.expectEqualStrings("line 1: 'addString' method call error: input error: user", msg);
+    try testing.expectEqualStrings("line 1: 'addString' method call fail: (line 0: input error: user)", msg);
 }
 
 fn cy_set_fn(ctx: *vin.Ctx, input: vin.Value, args: vin.Args) vin.ArgsError!vin.Value {
@@ -674,7 +674,7 @@ test "Env addTag fail" {
     try testing.expectError(error.TemplateSyntaxError, tpl);
 
     const msg = try alloc.print("{f}", .{diag});
-    try testing.expectEqualStrings("line 1: invalid tag `addstrings`: unknown tag `endaddstring`", msg);
+    try testing.expectEqualStrings("line 1: invalid tag `addstrings`: (line 1: unknown tag `endaddstring`)", msg);
 }
 
 test "Env unknown tag fail" {
@@ -1708,6 +1708,8 @@ test "render with data" {
         const ctx = try vin.valueFrom(a, .{
             .name2 = "test-name",
         });
+
+        env.resetDiag();
 
         const out = env.render("renders/tpl6", ctx);
 

@@ -99,18 +99,23 @@ pub const Parser = struct {
     extends: ?*const Expr = null,
 
     pub fn fail(self: *Parser, line: usize, comptime fmt: []const u8, args: anytype) Error {
-        self.diag.with(line, fmt, args);
+        if (self.diag.len > 0) {
+            const old_msg = try self.arena.print("{f}", .{self.diag});
+            const new_msg = try self.arena.print(fmt, args);
+            self.diag.set(line, "{s}: ({s})", .{ new_msg, old_msg });
+            return error.TemplateSyntaxError;
+        }
+
+        self.diag.set(line, fmt, args);
         return error.TemplateSyntaxError;
     }
 
     pub fn failAt(self: *Parser, line: usize, msg: []const u8) Error {
-        self.diag.with(line, "{s}", .{msg});
-        return error.TemplateSyntaxError;
+        return self.fail(line, "{s}", .{msg});
     }
 
     pub fn failAtCol(self: *Parser, line: usize, col: usize, msg: []const u8) Error {
-        self.diag.with(line, "column {d}: {s}", .{ col, msg });
-        return error.TemplateSyntaxError;
+        return self.fail(line, "column {d}: {s}", .{ col, msg });
     }
 
     pub fn dupe(self: *Parser, e: Expr) Error!*const Expr {
@@ -124,7 +129,7 @@ pub const Parser = struct {
     /// point: once the stack is gone there is no error left to return.
     pub fn nest(self: *Parser, line: usize) Error!void {
         if (self.depth >= self.limits.max_nesting_depth) {
-            self.diag.with(line, "template nested deeper than {d}", .{self.limits.max_nesting_depth});
+            self.diag.set(line, "template nested deeper than {d}", .{self.limits.max_nesting_depth});
             return error.TooDeep;
         }
         self.depth += 1;
@@ -192,10 +197,6 @@ pub const Parser = struct {
 
         if (self.registry.tag(self.registry.ctx, kw.text)) |fn_ptr| {
             const ptr_node = fn_ptr(self, kw, rest) catch {
-                if (self.diag.len > 0) {
-                    const msg = try self.arena.dupe(u8, self.diag.message());
-                    return self.fail(line, "invalid tag `{s}`: {s}", .{ kw.text, msg });
-                }
                 return self.fail(line, "invalid tag `{s}`", .{kw.text});
             };
             try out.append(self.arena, ptr_node);

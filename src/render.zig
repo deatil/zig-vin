@@ -201,7 +201,14 @@ pub const Renderer = struct {
     block_call_stack: std.ArrayList([]const u8) = .empty,
 
     pub fn fail(self: *Renderer, line: usize, comptime fmt: []const u8, args: anytype, e: Error) Error {
-        self.diag.with(line, fmt, args);
+        if (self.diag.len > 0) {
+            const old_msg = try self.arena.print("{f}", .{self.diag});
+            const new_msg = try self.arena.print(fmt, args);
+            self.diag.set(line, "{s}: ({s})", .{ new_msg, old_msg });
+            return e;
+        }
+    
+        self.diag.set(line, fmt, args);
         return e;
     }
 
@@ -210,7 +217,7 @@ pub const Renderer = struct {
         if (mem.startsWith(u8, info, "in template")) return err;
 
         const msg = try self.arena.dupe(u8, info);
-        self.diag.with(self.diag.line, "in template '{s}': {s}", .{ template_name, msg });
+        self.diag.set(self.diag.line, "in template '{s}': {s}", .{ template_name, msg });
         return err;
     }
 
@@ -922,11 +929,6 @@ pub const Renderer = struct {
     pub fn renderGeneric(self: *Renderer, g: ast.Generic) Error!void {
         var ctx = self.useCtx();
         g.render(g.ctx, &ctx, self.out) catch |err| {
-            if (self.diag.len > 0) {
-                const msg = try self.arena.dupe(u8, self.diag.message());
-                return self.fail(g.line, "invalid tag `{s}`: {s}", .{ g.name, msg }, err);
-            }
-
             return self.fail(g.line, "invalid tag `{s}`", .{g.name}, err);
         };
     }
@@ -1265,7 +1267,7 @@ pub const Renderer = struct {
     }
 
     pub fn opError(self: *Renderer, line: usize, err: Error) Error {
-        if (self.diag.len == 0) self.diag.with(line, "{s}", .{@errorName(err)});
+        if (self.diag.len == 0) self.diag.set(line, "{s}", .{@errorName(err)});
         return err;
     }
 
@@ -1337,7 +1339,7 @@ pub const Renderer = struct {
             return self.fail(line, "unknown filter '{s}'", .{name}, error.UnknownFilter);
         var ctx = self.useCtx();
         return fn_ptr(&ctx, input, args) catch |err| {
-            if (self.diag.len == 0) self.diag.with(line, "filter '{s}': {s}", .{ name, @errorName(err) });
+            if (self.diag.len == 0) self.diag.set(line, "filter '{s}': {s}", .{ name, @errorName(err) });
             return err;
         };
     }
@@ -1350,12 +1352,8 @@ pub const Renderer = struct {
             if (self.lookup.global(self.lookup.ctx, name)) |fn_ptr| {
                 var ctx = self.useCtx();
 
-                return fn_ptr(&ctx, args) catch |err| switch (err) {
-                    error.DiagInvalidTemplateSyntax, error.DiagBadArgument => {
-                        const msg = self.arena.print("{s}", .{ctx.diag.message()}) catch return error.BadCall;
-                        return self.fail(c.line, "'{s}' call error: {s}", .{ name, msg }, err);
-                    },
-                    else => return self.fail(c.line, "'{s}' call fail", .{name}, err),
+                return fn_ptr(&ctx, args) catch |err| {
+                    return self.fail(c.line, "'{s}' call fail", .{name}, err);
                 };
             }
 
@@ -1667,12 +1665,8 @@ pub const Renderer = struct {
 
         if (self.lookup.method(self.lookup.ctx, name)) |fn_ptr| {
             var ctx = self.useCtx();
-            return fn_ptr(&ctx, obj, args) catch |err| switch (err) {
-                error.DiagInvalidTemplateSyntax, error.DiagBadArgument => {
-                    const msg = self.arena.print("{s}", .{ctx.diag.message()}) catch return error.BadCall;
-                    return self.fail(line, "'{s}' method call error: {s}", .{ name, msg }, err);
-                },
-                else => return self.fail(line, "'{s}' method call fail", .{name}, err),
+            return fn_ptr(&ctx, obj, args) catch |err| {
+                return self.fail(line, "'{s}' method call fail", .{name}, err);
             };
         }
 
