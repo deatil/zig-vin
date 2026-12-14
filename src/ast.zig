@@ -4,8 +4,6 @@ const args = @import("args.zig");
 const value = @import("value.zig");
 const errors = @import("errors.zig");
 
-pub const Error = errors.AstError;
-
 pub const Value = value.Value;
 pub const BinOp = value.BinOp;
 pub const CmpOp = value.CmpOp;
@@ -241,7 +239,7 @@ pub const CallBlock = struct {
 
 pub const Generic = struct {
     ctx: *anyopaque,
-    render: *const fn (ctx: *anyopaque, render_ctx: *args.Ctx, writer: *args.TemplateWriter) Error!void,
+    render: *const fn (ctx: *anyopaque, render_ctx: *args.Ctx, writer: *args.TemplateWriter) errors.RenderError!void,
     name: []const u8 = "tagname",
     line: usize,
 };

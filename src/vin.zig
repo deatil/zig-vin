@@ -67,12 +67,11 @@ pub const LoaderError = loaders.Error;
 pub const checkTemplateName = loaders.checkName;
 pub const UndefinedPolicy = renders.UndefinedPolicy;
 
-pub const AstError = ast.Error;
 pub const ArgsError = args.Error;
+pub const ValueError = errors.ValueError;
 pub const CompileError = parser.Error;
 pub const RenderError = renders.Error;
-pub const VinError = errors.VinError;
-pub const Error = AstError || CompileError || RenderError;
+pub const Error = CompileError || RenderError;
 
 pub const Ctx = args.Ctx;
 pub const Args = args.Args;
@@ -135,14 +134,14 @@ pub const Environment = struct {
 
     const Self = @This();
 
-    pub fn init(gpa: Allocator, options: Options) VinError!Self {
+    pub fn init(gpa: Allocator, options: Options) Error!Self {
         return initWithLoader(gpa, options, null);
     }
 
     /// As `init`, with the loader that `{% extends %}`, `{% include %}` and
     /// `{% import %}` will use. The loader is borrowed and must outlive the
     /// environment.
-    pub fn initWithLoader(gpa: Allocator, options: Options, template_loader: ?Loader) VinError!Self {
+    pub fn initWithLoader(gpa: Allocator, options: Options, template_loader: ?Loader) Error!Self {
         var env: Self = .{ .gpa = gpa, .options = options, .loader = template_loader };
         errdefer env.deinit();
 
@@ -202,33 +201,33 @@ pub const Environment = struct {
 
     /// Register (or replace) a filter. `name` is borrowed and must outlive the
     /// environment.
-    pub fn addFilter(self: *Self, name: []const u8, func: FilterFn) VinError!void {
+    pub fn addFilter(self: *Self, name: []const u8, func: FilterFn) Error!void {
         try self.filters.put(self.gpa, name, func);
     }
 
-    pub fn addTest(self: *Self, name: []const u8, func: TestFn) VinError!void {
+    pub fn addTest(self: *Self, name: []const u8, func: TestFn) Error!void {
         try self.tests.put(self.gpa, name, func);
     }
 
     /// Register (or replace) a global function. `name` is borrowed and must
     /// outlive the environment.
-    pub fn addGlobal(self: *Self, name: []const u8, func: GlobalFn) VinError!void {
+    pub fn addGlobal(self: *Self, name: []const u8, func: GlobalFn) Error!void {
         try self.globals.put(self.gpa, name, func);
     }
 
-    pub fn addGlobalValue(self: *Self, name: []const u8, val: Value) VinError!void {
+    pub fn addGlobalValue(self: *Self, name: []const u8, val: Value) Error!void {
         try self.global_values.put(self.gpa, name, val);
     }
 
-    pub fn addMethod(self: *Self, name: []const u8, func: MethodFn) VinError!void {
+    pub fn addMethod(self: *Self, name: []const u8, func: MethodFn) Error!void {
         try self.methods.put(self.gpa, name, func);
     }
 
-    pub fn addTag(self: *Self, name: []const u8, func: TagFn) VinError!void {
+    pub fn addTag(self: *Self, name: []const u8, func: TagFn) Error!void {
         try self.tags.put(self.gpa, name, func);
     }
 
-    pub fn addFunction(self: *Self, name: []const u8, func: FunctionFn) VinError!void {
+    pub fn addFunction(self: *Self, name: []const u8, func: FunctionFn) Error!void {
         try self.addGlobalValue(name, .{ .caller = .{ .call = func } });
     }
 

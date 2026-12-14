@@ -12,7 +12,7 @@ const Expr = ast.Expr;
 const Node = ast.Node;
 const Value = value.Value;
 
-pub const Error = errors.ParserError;
+pub const Error = errors.CompileError;
 pub const Diagnostic = lex.Diagnostic;
 
 /// Bounds the parser enforces on the *shape* of one template's source.

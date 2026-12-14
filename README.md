@@ -96,7 +96,7 @@ pub fn main(init: std.process.Init) !void {
 }
 ~~~
 
-Get docs [readme](docs/readme.md) .
+Get docs [readme](docs/readme.md)
 
 
 ### Use DirLoader

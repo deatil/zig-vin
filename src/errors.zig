@@ -1,12 +1,3 @@
-pub const AstError = error{
-    TemplateSyntaxError,
-};
-
-pub const LexerError = error{
-    OutOfMemory,
-    TemplateSyntaxError,
-};
-
 pub const ValueError = error{
     OutOfMemory,
     OutputTooLarge,
@@ -30,7 +21,7 @@ pub const ValueError = error{
     DiagBadArgument,
 };
 
-pub const ParserError = error{
+pub const CompileError = error{
     OutOfMemory,
     TemplateSyntaxError,
     TooDeep,
@@ -77,8 +68,4 @@ pub const LoaderError = error{
     /// The loader could not answer — an I/O failure, a file too large, a name
     /// the loader refuses. Distinct from "not found", which is `null`.
     LoaderFailed,
-};
-
-pub const VinError = error{
-    OutOfMemory,
 };

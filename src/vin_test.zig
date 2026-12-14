@@ -602,7 +602,7 @@ const TestH = struct {
     name: []const u8,
     data: []const vin.Node,
 
-    pub fn test_fn(ctx: *const anyopaque, render_ctx: *vin.Ctx, writer: *vin.TemplateWriter) vin.AstError!void {
+    pub fn test_fn(ctx: *const anyopaque, render_ctx: *vin.Ctx, writer: *vin.TemplateWriter) vin.RenderError!void {
         const self: *const TestH = @ptrCast(@alignCast(ctx));
         var r: *vin.Renderer = @ptrCast(@alignCast(render_ctx.user));
 
@@ -724,7 +724,7 @@ const TestH2 = struct {
     name: []const u8,
     data: []const vin.Node,
 
-    pub fn test_fn(ctx: *const anyopaque, _: *vin.Ctx, _: *vin.TemplateWriter) vin.AstError!void {
+    pub fn test_fn(ctx: *const anyopaque, _: *vin.Ctx, _: *vin.TemplateWriter) vin.RenderError!void {
         _ = ctx;
 
         return error.TemplateSyntaxError;
@@ -2629,7 +2629,7 @@ const TestE = struct {
     name: []const u8,
     data: []const vin.Node,
 
-    pub fn test_fn(ctx: *const anyopaque, render_ctx: *vin.Ctx, writer: *vin.TemplateWriter) vin.AstError!void {
+    pub fn test_fn(ctx: *const anyopaque, render_ctx: *vin.Ctx, writer: *vin.TemplateWriter) vin.RenderError!void {
         const self: *const TestH = @ptrCast(@alignCast(ctx));
         var r: *vin.Renderer = @ptrCast(@alignCast(render_ctx.user));
 

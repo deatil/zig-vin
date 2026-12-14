@@ -19,7 +19,7 @@ const MdContext = struct {
     source: ?*const vin.Expr,
     line: usize,
 
-    pub fn renderFn(ctx: *anyopaque, render_ctx: *vin.Ctx, _: *vin.TemplateWriter) vin.AstError!void {
+    pub fn renderFn(ctx: *anyopaque, render_ctx: *vin.Ctx, _: *vin.TemplateWriter) vin.RenderError!void {
         const self: *MdContext = @ptrCast(@alignCast(ctx));
         const renderer: *vin.Renderer = @ptrCast(@alignCast(render_ctx.user));
 
