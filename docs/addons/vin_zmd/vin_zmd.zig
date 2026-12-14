@@ -19,7 +19,7 @@ const MdContext = struct {
     source: ?*const vin.Expr,
     line: usize,
 
-    pub fn renderFn(ctx: *anyopaque, render_ctx: *vin.Ctx, _: *vin.Counting) vin.AstError!void {
+    pub fn renderFn(ctx: *anyopaque, render_ctx: *vin.Ctx, _: *vin.TemplateWriter) vin.AstError!void {
         const self: *MdContext = @ptrCast(@alignCast(ctx));
         const renderer: *vin.Renderer = @ptrCast(@alignCast(render_ctx.user));
 
@@ -31,7 +31,7 @@ const MdContext = struct {
             break :blk value.string.bytes;
         } else blk: {
             var buffer: std.Io.Writer.Allocating = .init(renderer.arena);
-            var capture: vin.renders.Counting = .{
+            var capture: vin.TemplateWriter = .{
                 .inner = &buffer.writer,
                 .limit = renderer.out.limit,
             };
