@@ -19,38 +19,38 @@ Filters accept positional and keyword arguments.
 
 | Filter | Usage and description |
 |---|---|
-| `abs` | `value|abs`: returns the absolute value of an integer or float. |
-| `float` | `value|float(default=0.0)`: converts to a float and returns the default if conversion fails. |
-| `int` | `value|int(default=0, base=10)`: converts to an integer and returns the default if conversion fails. Strings support a base from 2 to 36; `base=0` performs prefix-based detection. |
-| `round` | `value|round(precision=0, method='common')`: rounds to the specified precision. `method` may be `common` (banker's rounding), `ceil`, or `floor`. |
-| `number_format` | `value|number_format(decimal_places=0, decimal_point='.', thousands_sep=',')`: formats a number with decimal and thousands separators. |
-| `filesizeformat` | `bytes|filesizeformat`: formats bytes using 1024-based units such as `KB` and `MB`. |
-| `view_format` | `count|view_format`: abbreviates counts using 1000-based units such as `1.2K` and `3.4M`. |
+| `abs` | `value\|abs`: returns the absolute value of an integer or float. |
+| `float` | `value\|float(default=0.0)`: converts to a float and returns the default if conversion fails. |
+| `int` | `value\|int(default=0, base=10)`: converts to an integer and returns the default if conversion fails. Strings support a base from 2 to 36; `base=0` performs prefix-based detection. |
+| `round` | `value\|round(precision=0, method='common')`: rounds to the specified precision. `method` may be `common` (banker's rounding), `ceil`, or `floor`. |
+| `number_format` | `value\|number_format(decimal_places=0, decimal_point='.', thousands_sep=',')`: formats a number with decimal and thousands separators. |
+| `filesizeformat` | `bytes\|filesizeformat`: formats bytes using 1024-based units such as `KB` and `MB`. |
+| `view_format` | `count\|view_format`: abbreviates counts using 1000-based units such as `1.2K` and `3.4M`. |
 
 ### Strings
 
 | Filter | Usage and description |
 |---|---|
-| `capitalize` | `value|capitalize`: uppercases the first character and lowercases the rest. |
-| `center` | `value|center(width=80)`: centers a string in the specified width using spaces. |
-| `format` | `format_string|format(args...)`: applies Python-style `%` formatting, including positional arguments and `%(name)s` mapping arguments. |
-| `indent` | `value|indent(width=4, first=false, blank=false)`: indents lines. `width` may be a number or a custom string. |
+| `capitalize` | `value\|capitalize`: uppercases the first character and lowercases the rest. |
+| `center` | `value\|center(width=80)`: centers a string in the specified width using spaces. |
+| `format` | `format_string\|format(args...)`: applies Python-style `%` formatting, including positional arguments and `%(name)s` mapping arguments. |
+| `indent` | `value\|indent(width=4, first=false, blank=false)`: indents lines. `width` may be a number or a custom string. |
 | `lower` / `upper` | Converts to lowercase or uppercase. |
-| `title` | `value|title`: converts each title boundary to uppercase and the rest to lowercase. |
-| `trim` / `strip` | `value|trim(chars)` removes characters from both ends. The defaults remove whitespace. |
+| `title` | `value\|title`: converts each title boundary to uppercase and the rest to lowercase. |
+| `trim` / `strip` | `value\|trim(chars)` removes characters from both ends. The defaults remove whitespace. |
 | `lstrip` / `rstrip` | Removes whitespace from the left or right side. |
-| `replace` | `value|replace(old, new='', count)`: replaces occurrences of `old`; `count` limits replacements. |
-| `replace_first` / `replace_last` | `value|replace_first(from, to)` or `replace_last(from, to)`: replaces the first or last match. |
+| `replace` | `value\|replace(old, new='', count)`: replaces occurrences of `old`; `count` limits replacements. |
+| `replace_first` / `replace_last` | `value\|replace_first(from, to)` or `replace_last(from, to)`: replaces the first or last match. |
 | `append` / `prepend` | Adds a `suffix` at the end or a `prefix` at the beginning. |
 | `reverse` | Reverses a string by Unicode code point or reverses a sequence. |
-| `truncate` | `value|truncate(length=255, killwords=false, end='...', leeway=5)`: truncates a string, normally at a word boundary. |
-| `truncatewords` | `value|truncatewords(length=15, ellipsis='...')`: preserves the specified number of words and appends an ellipsis. |
+| `truncate` | `value\|truncate(length=255, killwords=false, end='...', leeway=5)`: truncates a string, normally at a word boundary. |
+| `truncatewords` | `value\|truncatewords(length=15, ellipsis='...')`: preserves the specified number of words and appends an ellipsis. |
 | `wordcount` | Returns the number of words in a string. |
 | `newline_to_br` | Replaces newlines with `<br />`. |
 | `strip_html` | Removes HTML tags without collapsing whitespace. |
 | `striptags` | Removes tags, decodes common HTML entities, and collapses whitespace. |
 | `strip_newlines` | Removes `CR` and `LF` characters. |
-| `yesno` | `value|yesno('yes,no,maybe')`: maps truthy, falsy, and undefined/None values to custom strings. |
+| `yesno` | `value\|yesno('yes,no,maybe')`: maps truthy, falsy, and undefined/None values to custom strings. |
 
 ### Sequences and Mappings
 
@@ -59,32 +59,32 @@ Filters accept positional and keyword arguments.
 | `length` / `count` | Returns the length of a string, sequence, or mapping. |
 | `first` / `last` | Returns the first or last item. |
 | `list` | Converts an iterable to a list. |
-| `join` | `items|join(d='', attribute='name')`: joins items with a separator and optionally extracts an attribute first. |
-| `batch` | `items|batch(linecount, fill_with)`: groups items by row size and optionally pads the final row. |
-| `slice` | `items|slice(slices, fill_with)`: distributes items across the specified number of slices. |
-| `sort` | `items|sort(reverse=false, case_sensitive=false, attribute)`: sorts items, optionally by attribute. String sorting is case-insensitive by default. |
+| `join` | `items\|join(d='', attribute='name')`: joins items with a separator and optionally extracts an attribute first. |
+| `batch` | `items\|batch(linecount, fill_with)`: groups items by row size and optionally pads the final row. |
+| `slice` | `items\|slice(slices, fill_with)`: distributes items across the specified number of slices. |
+| `sort` | `items\|sort(reverse=false, case_sensitive=false, attribute)`: sorts items, optionally by attribute. String sorting is case-insensitive by default. |
 | `min` / `max` | Returns the minimum or maximum item, optionally by attribute. |
-| `unique` | `items|unique(case_sensitive=false, attribute)`: removes duplicates while preserving first occurrence. |
-| `sum` | `items|sum(attribute, start=0)`: sums items or an attribute with a starting value. |
+| `unique` | `items\|unique(case_sensitive=false, attribute)`: removes duplicates while preserving first occurrence. |
+| `sum` | `items\|sum(attribute, start=0)`: sums items or an attribute with a starting value. |
 | `items` | Converts a mapping to a sequence of key-value pairs. |
-| `dictsort` | `mapping|dictsort(case_sensitive=false, by='key', reverse=false)`: sorts a mapping by key or value. |
-| `map` | `items|map(attribute='name', default)`: extracts an attribute; or `items|map('lower')`: applies a named filter to each item. |
+| `dictsort` | `mapping\|dictsort(case_sensitive=false, by='key', reverse=false)`: sorts a mapping by key or value. |
+| `map` | `items\|map(attribute='name', default)`: extracts an attribute; or `items|map('lower')`: applies a named filter to each item. |
 | `select` / `reject` | Selects or rejects truthy items, or applies a named test such as `items|select('odd')`. |
 | `selectattr` / `rejectattr` | Selects or rejects items based on an attribute and optional test arguments. |
-| `groupby` | `items|groupby(attribute, default, case_sensitive=false)`: groups and sorts items by attribute. Groups expose `grouper` and `list`. |
+| `groupby` | `items\|groupby(attribute, default, case_sensitive=false)`: groups and sorts items by attribute. Groups expose `grouper` and `list`. |
 
 ### Escaping and Output
 
 | Filter | Usage and description |
 |---|---|
-| `default` / `d` | `value|default('fallback', boolean=false)`: returns the fallback for undefined values, and for falsy values when `boolean=true`. |
+| `default` / `d` | `value\|default('fallback', boolean=false)`: returns the fallback for undefined values, and for falsy values when `boolean=true`. |
 | `escape` / `e` | HTML-escapes a value and marks the result safe. |
 | `forceescape` | Always HTML-escapes input, even if already marked safe. |
 | `safe` | Marks a string as safe. It does not validate or sanitize untrusted content. |
 | `string` | Converts a value to a string. |
-| `tojson` | `value|tojson(indent)`: serializes a value as JSON and marks it safe. |
-| `xmlattr` | `mapping|xmlattr(autospace=true)`: renders an escaped XML/HTML attribute string. |
-| `pprint` | `value|pprint(indent=2)`: renders a readable representation. |
+| `tojson` | `value\|tojson(indent)`: serializes a value as JSON and marks it safe. |
+| `xmlattr` | `mapping\|xmlattr(autospace=true)`: renders an escaped XML/HTML attribute string. |
+| `pprint` | `value\|pprint(indent=2)`: renders a readable representation. |
 | `urlencode` | URL-encodes a string or encodes mappings and key-value pairs as a query string. |
 | `urldecode` | Decodes URL encoding; `+` is decoded as a space. |
 

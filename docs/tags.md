@@ -254,7 +254,7 @@ The first existing template in a candidate list is loaded.
 Like `include`, but provides block overrides:
 
 ```jinja
-{% includes ['panel.html', 'fallback.html'] %}
+{% includes 'panel.html' %}
   {% block heading %}Custom heading{% endblock %}
   {% block body %}Custom content{% endblock %}
 {% endincludes %}
