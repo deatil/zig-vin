@@ -131,13 +131,13 @@ pub fn render(
     out: *Writer,
     diag: *Diagnostic,
 ) Error!void {
-    var counting: Counting = .{ .inner = out, .limit = opts.max_output_bytes };
+    var tw: TemplateWriter = .{ .inner = out, .limit = opts.max_output_bytes };
     var r: Renderer = .{
         .arena = arena,
         .io = io,
         .opts = opts,
         .lookup = lookup,
-        .out = &counting,
+        .out = &tw,
         .diag = diag,
         .context = context,
     };
@@ -151,29 +151,14 @@ pub fn render(
 /// Enforces `max_output_bytes`. Not a `std.Io.Writer` implementation — the
 /// renderer only ever appends whole slices, so a two-method shim is enough and
 /// avoids a vtable in the hot path.
-pub const Counting = struct {
-    inner: *Writer,
-    limit: usize,
-    written: usize = 0,
-
-    pub fn writeAll(self: *Counting, bytes: []const u8) Error!void {
-        self.written += bytes.len;
-        if (self.written > self.limit) return error.OutputTooLarge;
-        self.inner.writeAll(bytes) catch return error.OutOfMemory;
-    }
-
-    pub fn print(self: *Counting, comptime fmt: []const u8, args: anytype) Error!void {
-        self.written += fmt.len;
-        self.inner.print(fmt, args) catch return error.OutOfMemory;
-    }
-};
+pub const TemplateWriter = args_mod.TemplateWriter;
 
 pub const Renderer = struct {
     arena: Allocator,
     io: Io,
     opts: Options,
     lookup: Lookup,
-    out: *Counting,
+    out: *TemplateWriter,
     diag: *Diagnostic,
     context: Value,
     frames: std.ArrayList(*Frame) = .empty,
@@ -329,7 +314,7 @@ pub const Renderer = struct {
             },
             .set_block => |s| {
                 var aw: Writer.Allocating = .init(self.arena);
-                var sub: Counting = .{ .inner = &aw.writer, .limit = self.out.limit };
+                var sub: TemplateWriter = .{ .inner = &aw.writer, .limit = self.out.limit };
                 const saved = self.out;
                 self.out = &sub;
                 self.renderNodes(s.body) catch |e| {
@@ -343,7 +328,7 @@ pub const Renderer = struct {
             },
             .filter_block => |fb| {
                 var aw: Writer.Allocating = .init(self.arena);
-                var sub: Counting = .{ .inner = &aw.writer, .limit = self.out.limit };
+                var sub: TemplateWriter = .{ .inner = &aw.writer, .limit = self.out.limit };
                 const saved = self.out;
                 self.out = &sub;
                 self.renderNodes(fb.body) catch |e| {
@@ -559,7 +544,7 @@ pub const Renderer = struct {
             return self.fail(line, "super() in block '{s}' has no parent definition", .{top.name}, error.BlockError);
 
         var aw: Writer.Allocating = .init(self.arena);
-        var sub: Counting = .{ .inner = &aw.writer, .limit = self.out.limit, .written = self.out.written };
+        var sub: TemplateWriter = .{ .inner = &aw.writer, .limit = self.out.limit, .written = self.out.written };
         const saved = self.out;
         self.out = &sub;
         self.renderBlockDef(top.name, found.idx, found.def, line) catch |e| {
@@ -715,7 +700,7 @@ pub const Renderer = struct {
         const saved_frames = self.swapFrames(frames);
 
         var aw: Writer.Allocating = .init(self.arena);
-        var sink: Counting = .{ .inner = &aw.writer, .limit = self.out.limit };
+        var sink: TemplateWriter = .{ .inner = &aw.writer, .limit = self.out.limit };
         const saved_out = self.out;
         self.out = &sink;
 
@@ -857,7 +842,7 @@ pub const Renderer = struct {
         if (supplied_caller) |c| try params_frame.put(self.arena, "caller", c);
 
         var aw: Writer.Allocating = .init(self.arena);
-        var sink: Counting = .{ .inner = &aw.writer, .limit = self.out.limit, .written = self.out.written };
+        var sink: TemplateWriter = .{ .inner = &aw.writer, .limit = self.out.limit, .written = self.out.written };
         const saved_out = self.out;
         self.out = &sink;
         const body = impl.block_body orelse def.body;
@@ -936,7 +921,7 @@ pub const Renderer = struct {
 
     pub fn renderGeneric(self: *Renderer, g: ast.Generic) Error!void {
         var ctx = self.useCtx();
-        g.render(g.ctx, &ctx, self.out.inner) catch |err| {
+        g.render(g.ctx, &ctx, self.out) catch |err| {
             if (self.diag.len > 0) {
                 const msg = try self.arena.dupe(u8, self.diag.message());
                 return self.fail(g.line, "invalid tag `{s}`: {s}", .{ g.name, msg }, err);
@@ -1054,7 +1039,7 @@ pub const Renderer = struct {
         const items = try value.iterate(self.arena, args.pos[0]);
 
         var aw: Writer.Allocating = .init(self.arena);
-        var sink: Counting = .{ .inner = &aw.writer, .limit = self.out.limit, .written = self.out.written };
+        var sink: TemplateWriter = .{ .inner = &aw.writer, .limit = self.out.limit, .written = self.out.written };
         const saved_out = self.out;
         self.out = &sink;
 
@@ -1294,7 +1279,7 @@ pub const Renderer = struct {
 
     // Execute node to writer
     pub fn executeNode(self: *Renderer, nodes: []const Node, writer: *Writer) Error!void {
-        var capture: Counting = .{
+        var capture: TemplateWriter = .{
             .inner = writer,
             .limit = self.out.limit,
         };
@@ -1429,7 +1414,7 @@ pub const Renderer = struct {
         defer _ = self.block_call_stack.pop();
 
         var aw: Writer.Allocating = .init(self.arena);
-        var sink: Counting = .{
+        var sink: TemplateWriter = .{
             .inner = &aw.writer,
             .limit = self.out.limit,
             .written = self.out.written,

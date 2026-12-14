@@ -9,6 +9,7 @@ pub const LexerError = error{
 
 pub const ValueError = error{
     OutOfMemory,
+    OutputTooLarge,
     /// An operation that an undefined value does not support.
     UndefinedValue,
     /// Operand types the operator does not accept (Python `TypeError`).

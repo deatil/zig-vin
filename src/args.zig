@@ -68,6 +68,24 @@ pub const Ctx = struct {
     }
 };
 
+pub const TemplateWriter = struct {
+    inner: *Writer,
+    limit: usize,
+    written: usize = 0,
+
+    pub fn writeAll(self: *TemplateWriter, bytes: []const u8) Error!void {
+        if (self.written + bytes.len > self.limit) return error.OutputTooLarge;
+
+        self.written += bytes.len;
+        self.inner.writeAll(bytes) catch return error.OutOfMemory;
+    }
+
+    pub fn print(self: *TemplateWriter, alloc: Allocator, comptime fmt: []const u8, args: anytype) Error!void {
+        const res = alloc.print(fmt, args) catch return error.OutOfMemory;
+        try self.writeAll(res);
+    }
+};
+
 pub const FilterFn = *const fn (ctx: *Ctx, input: Value, args: Args) Error!Value;
 pub const TestFn = *const fn (ctx: *Ctx, input: Value, args: Args) Error!bool;
 pub const GlobalFn = *const fn (ctx: *Ctx, args: Args) Error!Value;

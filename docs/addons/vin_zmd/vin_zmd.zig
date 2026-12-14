@@ -1,5 +1,4 @@
 const std = @import("std");
-const Writer = std.Io.Writer;
 
 const zmd = @import("zmd");
 const vin = @import("zig-vin");
@@ -20,16 +19,14 @@ const MdContext = struct {
     source: ?*const vin.Expr,
     line: usize,
 
-    pub fn renderFn(ctx: *anyopaque, render_ctx: *vin.Ctx, _: *Writer) vin.AstError!void {
+    pub fn renderFn(ctx: *anyopaque, render_ctx: *vin.Ctx, _: *vin.Counting) vin.AstError!void {
         const self: *MdContext = @ptrCast(@alignCast(ctx));
         const renderer: *vin.Renderer = @ptrCast(@alignCast(render_ctx.user));
 
         const markdown = if (self.source) |source_expr| blk: {
-            const value = renderer.eval(source_expr, self.line) catch
-                return error.TemplateSyntaxError;
+            const value = renderer.eval(source_expr, self.line) catch return error.TemplateSyntaxError;
 
-            if (value != .string)
-                return error.TemplateSyntaxError;
+            if (value != .string) return error.TemplateSyntaxError;
 
             break :blk value.string.bytes;
         } else blk: {

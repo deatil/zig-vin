@@ -22,6 +22,7 @@ pub const Stream = parser.Stream;
 pub const Token = lexer.Token;
 pub const Delimiters = lexer.Delimiters;
 pub const Renderer = renders.Renderer;
+pub const TemplateWriter = renders.TemplateWriter;
 pub const Value = value.Value;
 pub const Str = value.Str;
 pub const Pair = value.Pair;

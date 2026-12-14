@@ -1,5 +1,4 @@
 const std = @import("std");
-const Writer = std.Io.Writer;
 const Allocator = std.mem.Allocator;
 const testing = std.testing;
 
@@ -603,7 +602,7 @@ const TestH = struct {
     name: []const u8,
     data: []const vin.Node,
 
-    pub fn test_fn(ctx: *const anyopaque, render_ctx: *vin.Ctx, writer: *Writer) vin.AstError!void {
+    pub fn test_fn(ctx: *const anyopaque, render_ctx: *vin.Ctx, writer: *vin.TemplateWriter) vin.AstError!void {
         const self: *const TestH = @ptrCast(@alignCast(ctx));
         var r: *vin.Renderer = @ptrCast(@alignCast(render_ctx.user));
 
@@ -725,7 +724,7 @@ const TestH2 = struct {
     name: []const u8,
     data: []const vin.Node,
 
-    pub fn test_fn(ctx: *const anyopaque, _: *vin.Ctx, _: *Writer) vin.AstError!void {
+    pub fn test_fn(ctx: *const anyopaque, _: *vin.Ctx, _: *vin.TemplateWriter) vin.AstError!void {
         _ = ctx;
 
         return error.TemplateSyntaxError;
@@ -2630,7 +2629,7 @@ const TestE = struct {
     name: []const u8,
     data: []const vin.Node,
 
-    pub fn test_fn(ctx: *const anyopaque, render_ctx: *vin.Ctx, writer: *Writer) vin.AstError!void {
+    pub fn test_fn(ctx: *const anyopaque, render_ctx: *vin.Ctx, writer: *vin.TemplateWriter) vin.AstError!void {
         const self: *const TestH = @ptrCast(@alignCast(ctx));
         var r: *vin.Renderer = @ptrCast(@alignCast(render_ctx.user));
 
@@ -2638,11 +2637,9 @@ const TestE = struct {
 
         var buffer: std.Io.Writer.Allocating = .init(r.arena);
         r.executeNode(self.data, &buffer.writer) catch return error.TemplateSyntaxError;
-        const data1 = buffer.written();
+        const data = buffer.written();
 
-        const data2 = r.arena.print("{s}: {s}", .{ "kkkk", data1 }) catch return error.TemplateSyntaxError;
-
-        writer.writeAll(data2) catch return error.TemplateSyntaxError;
+        writer.print(r.arena, "{s}: {s}", .{ "kkkk", data }) catch return error.TemplateSyntaxError;
     }
 };
 

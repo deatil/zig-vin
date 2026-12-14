@@ -1,5 +1,4 @@
 const std = @import("std");
-const Writer = std.Io.Writer;
 
 const args = @import("args.zig");
 const value = @import("value.zig");
@@ -242,7 +241,7 @@ pub const CallBlock = struct {
 
 pub const Generic = struct {
     ctx: *anyopaque,
-    render: *const fn (ctx: *anyopaque, render_ctx: *args.Ctx, writer: *Writer) Error!void,
+    render: *const fn (ctx: *anyopaque, render_ctx: *args.Ctx, writer: *args.TemplateWriter) Error!void,
     name: []const u8 = "tagname",
     line: usize,
 };

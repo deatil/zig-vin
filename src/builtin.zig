@@ -17,6 +17,7 @@ const Ctx = args_mod.Ctx;
 const Args = args_mod.Args;
 const Value = value.Value;
 const Error = value.Error;
+const TemplateWriter = renders.TemplateWriter;
 
 const FilterEntry = struct { name: []const u8, func: args_mod.FilterFn };
 const TestEntry = struct { name: []const u8, func: args_mod.TestFn };
@@ -2106,7 +2107,7 @@ fn renderIncludedExpression(rd: *renders.Renderer, args: args_mod.Args) renders.
     }
 
     var aw: Writer.Allocating = .init(rd.arena);
-    var sink: renders.Counting = .{
+    var sink: renders.TemplateWriter = .{
         .inner = &aw.writer,
         .limit = rd.out.limit,
         .written = rd.out.written,
@@ -2496,7 +2497,7 @@ pub const builtin_methods = [_]MethodEntry{
 const IncrementCtx = struct {
     name: []const u8,
 
-    fn renderFn(ctx: *const anyopaque, render_ctx: *Ctx, _: *Writer) ast.Error!void {
+    fn renderFn(ctx: *const anyopaque, render_ctx: *Ctx, _: *TemplateWriter) ast.Error!void {
         const self: *const IncrementCtx = @ptrCast(@alignCast(ctx));
         var r: *renders.Renderer = @ptrCast(@alignCast(render_ctx.user));
 
@@ -2548,7 +2549,7 @@ fn tagIncrement(
 const DecrementCtx = struct {
     name: []const u8,
 
-    fn renderFn(ctx: *const anyopaque, render_ctx: *Ctx, _: *Writer) ast.Error!void {
+    fn renderFn(ctx: *const anyopaque, render_ctx: *Ctx, _: *TemplateWriter) ast.Error!void {
         const self: *const DecrementCtx = @ptrCast(@alignCast(ctx));
         var r: *renders.Renderer = @ptrCast(@alignCast(render_ctx.user));
 
@@ -2631,7 +2632,7 @@ const IfChangedCtx = struct {
         nodes: []const ast.Node,
     ) ast.Error![]const u8 {
         var aw: Writer.Allocating = .init(r.arena);
-        var sub: renders.Counting = .{
+        var sub: renders.TemplateWriter = .{
             .inner = &aw.writer,
             .limit = r.out.limit,
             .written = r.out.written,
@@ -2648,7 +2649,7 @@ const IfChangedCtx = struct {
         return aw.written();
     }
 
-    fn renderFn(ctx: *const anyopaque, render_ctx: *Ctx, _: *Writer) ast.Error!void {
+    fn renderFn(ctx: *const anyopaque, render_ctx: *Ctx, _: *TemplateWriter) ast.Error!void {
         const self: *const IfChangedCtx = @ptrCast(@alignCast(ctx));
         var r: *renders.Renderer = @ptrCast(@alignCast(render_ctx.user));
 
