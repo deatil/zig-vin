@@ -716,7 +716,7 @@ test "Env unknown tag fail 2" {
     try testing.expectError(error.TemplateSyntaxError, tpl);
 
     const msg = try env.getError();
-    try testing.expectEqualStrings("line 1: render invalid tag `addstrings`", msg);
+    try testing.expectEqualStrings("line 1: unknown tag `addstring`", msg);
 }
 
 const TestH2 = struct {
