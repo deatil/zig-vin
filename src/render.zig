@@ -201,13 +201,6 @@ pub const Renderer = struct {
     block_call_stack: std.ArrayList([]const u8) = .empty,
 
     pub fn fail(self: *Renderer, line: usize, comptime fmt: []const u8, args: anytype, e: Error) Error {
-        if (self.diag.len > 0) {
-            const old_msg = try self.arena.print("{f}", .{self.diag});
-            const new_msg = try self.arena.print(fmt, args);
-            self.diag.set(line, "{s}: ({s})", .{ new_msg, old_msg });
-            return e;
-        }
-    
         self.diag.set(line, fmt, args);
         return e;
     }
@@ -730,7 +723,11 @@ pub const Renderer = struct {
     pub fn renderRender(self: *Renderer, r: ast.Render) Error!void {
         const name_value = try self.eval(r.name, r.line);
         const name = try self.templateName(name_value, r.line);
-        const unit = try self.requireUnit(name, r.line);
+
+        const unit = try self.loadUnit(name, r.line) orelse {
+            if (r.ignore_missing) return;
+            return self.fail(r.line, "template '{s}' not found", .{name}, error.TemplateNotFound);
+        };
 
         const passed_values = try self.arena.alloc(Value, r.assignments.len);
         for (r.assignments, 0..) |assignment, i| {
@@ -927,9 +924,14 @@ pub const Renderer = struct {
     }
 
     pub fn renderGeneric(self: *Renderer, g: ast.Generic) Error!void {
-        var ctx = self.useCtx();
+        var ctx = self.newCtx();
         g.render(g.ctx, &ctx, self.out) catch |err| {
-            return self.fail(g.line, "invalid tag `{s}`", .{g.name}, err);
+            if (self.diag.len > 0) {
+                const msg = try self.diag.getMessage(self.arena);
+                return self.fail(g.line, "render invalid tag `{s}`: {s}", .{ g.name, msg }, err);
+            }
+
+            return self.fail(g.line, "render invalid tag `{s}`", .{g.name}, err);
         };
     }
 
@@ -1081,7 +1083,7 @@ pub const Renderer = struct {
                         try n.set(self.arena, a.name, v);
                     },
                     .callable => |c| {
-                        var ctx = self.useCtx();
+                        var ctx = self.newCtx();
                         if (c.setAttr) |fn_ptr| {
                             return fn_ptr(c.ctx, &ctx, a.name, v) catch |err| {
                                 return self.fail(line, "'{s}' set attr fail", .{a.name}, err);
@@ -1109,7 +1111,7 @@ pub const Renderer = struct {
                         try n.set(self.arena, idx_str, v);
                     },
                     .callable => |c| {
-                        var ctx = self.useCtx();
+                        var ctx = self.newCtx();
                         if (c.setItem) |fn_ptr| {
                             return fn_ptr(c.ctx, &ctx, idx, v) catch |err| {
                                 const idx_str = try value.strAlloc(self.arena, idx);
@@ -1253,7 +1255,7 @@ pub const Renderer = struct {
                 const args = try self.evalArgs(t.args, t.line);
                 const fn_ptr = self.lookup.test_fn(self.lookup.ctx, t.name) orelse
                     return self.fail(t.line, "unknown test '{s}'", .{t.name}, error.UnknownFilter);
-                var ctx = self.useCtx();
+                var ctx = self.newCtx();
                 const res = fn_ptr(&ctx, input, args) catch |err| return self.opError(t.line, err);
                 return .{ .boolean = if (t.negated) !res else res };
             },
@@ -1297,7 +1299,7 @@ pub const Renderer = struct {
         self.out = previous_out;
     }
 
-    pub fn useCtx(self: *Renderer) args_mod.Ctx {
+    pub fn newCtx(self: *Renderer) args_mod.Ctx {
         return .{
             .arena = self.arena,
             .io = self.io,
@@ -1330,14 +1332,14 @@ pub const Renderer = struct {
     pub fn callTestThunk(ctx: *args_mod.Ctx, name: []const u8, input: Value, args: args_mod.Args) args_mod.Error!bool {
         const self: *Renderer = @ptrCast(@alignCast(@constCast(ctx.user)));
         const fn_ptr = self.lookup.test_fn(self.lookup.ctx, name) orelse return error.BadArgument;
-        var sub = self.useCtx();
+        var sub = self.newCtx();
         return fn_ptr(&sub, input, args);
     }
 
     pub fn applyFilter(self: *Renderer, name: []const u8, input: Value, args: args_mod.Args, line: usize) Error!Value {
         const fn_ptr = self.lookup.filter(self.lookup.ctx, name) orelse
             return self.fail(line, "unknown filter '{s}'", .{name}, error.UnknownFilter);
-        var ctx = self.useCtx();
+        var ctx = self.newCtx();
         return fn_ptr(&ctx, input, args) catch |err| {
             if (self.diag.len == 0) self.diag.set(line, "filter '{s}': {s}", .{ name, @errorName(err) });
             return err;
@@ -1350,9 +1352,13 @@ pub const Renderer = struct {
             const args = try self.evalArgs(c.args, c.line);
 
             if (self.lookup.global(self.lookup.ctx, name)) |fn_ptr| {
-                var ctx = self.useCtx();
-
+                var ctx = self.newCtx();
                 return fn_ptr(&ctx, args) catch |err| {
+                    if (self.diag.len > 0) {
+                        const msg = try self.diag.getMessage(self.arena);
+                        return self.fail(c.line, "'{s}' call fail: {s}", .{ name, msg }, err);
+                    }
+
                     return self.fail(c.line, "'{s}' call fail", .{name}, err);
                 };
             }
@@ -1368,7 +1374,7 @@ pub const Renderer = struct {
             if (bound == .macro) return self.callMacro(bound.macro, args, c.line);
             if (bound == .callable) {
                 const callable = bound.callable;
-                var ctx = self.useCtx();
+                var ctx = self.newCtx();
 
                 if (callable.call) |callFn| {
                     return callFn(callable.ctx, &ctx, args) catch |err| {
@@ -1377,7 +1383,7 @@ pub const Renderer = struct {
                 }
             }
             if (bound == .caller) {
-                var ctx = self.useCtx();
+                var ctx = self.newCtx();
                 return bound.caller.call(&ctx, args) catch |err| {
                     return self.fail(c.line, "'{s}' function caller fail", .{name}, err);
                 };
@@ -1484,7 +1490,7 @@ pub const Renderer = struct {
             .namespace => |ns| return ns.get(name) orelse .{ .undef = .{ .name = name } },
             .callable => |c| {
                 if (c.getAttr) |fn_ptr| {
-                    var ctx = self.useCtx();
+                    var ctx = self.newCtx();
                     return fn_ptr(c.ctx, &ctx, name) catch |err| {
                         return self.fail(line, "'{s}' get attr fail", .{name}, err);
                     };
@@ -1562,7 +1568,7 @@ pub const Renderer = struct {
             },
             .callable => |c| {
                 if (c.getItem) |fn_ptr| {
-                    var ctx = self.useCtx();
+                    var ctx = self.newCtx();
 
                     var new_idx: Value = undefined;
                     if (idx == .undef) {
@@ -1656,7 +1662,7 @@ pub const Renderer = struct {
             const c = obj.callable;
 
             if (c.callMethod) |call_method| {
-                var ctx = self.useCtx();
+                var ctx = self.newCtx();
                 return call_method(c.ctx, &ctx, name, args) catch |err| {
                     return self.fail(line, "'{s}' method invalid call", .{name}, err);
                 };
@@ -1664,8 +1670,13 @@ pub const Renderer = struct {
         }
 
         if (self.lookup.method(self.lookup.ctx, name)) |fn_ptr| {
-            var ctx = self.useCtx();
+            var ctx = self.newCtx();
             return fn_ptr(&ctx, obj, args) catch |err| {
+                if (self.diag.len > 0) {
+                    const msg = try self.diag.getMessage(self.arena);
+                    return self.fail(line, "'{s}' method call fail: {s}", .{ name, msg }, err);
+                }
+
                 return self.fail(line, "'{s}' method call fail", .{name}, err);
             };
         }
@@ -1679,7 +1690,7 @@ pub const Renderer = struct {
                     else => unreachable,
                 };
 
-                var ctx = self.useCtx();
+                var ctx = self.newCtx();
                 if (mem.eql(u8, name, "items")) return args_mod.pairsToList(&ctx, pairs);
                 if (mem.eql(u8, name, "keys")) {
                     const out = try self.arena.alloc(Value, pairs.len);

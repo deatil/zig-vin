@@ -99,13 +99,6 @@ pub const Parser = struct {
     extends: ?*const Expr = null,
 
     pub fn fail(self: *Parser, line: usize, comptime fmt: []const u8, args: anytype) Error {
-        if (self.diag.len > 0) {
-            const old_msg = try self.arena.print("{f}", .{self.diag});
-            const new_msg = try self.arena.print(fmt, args);
-            self.diag.set(line, "{s}: ({s})", .{ new_msg, old_msg });
-            return error.TemplateSyntaxError;
-        }
-
         self.diag.set(line, fmt, args);
         return error.TemplateSyntaxError;
     }
@@ -197,7 +190,12 @@ pub const Parser = struct {
 
         if (self.registry.tag(self.registry.ctx, kw.text)) |fn_ptr| {
             const ptr_node = fn_ptr(self, kw, rest) catch {
-                return self.fail(line, "invalid tag `{s}`", .{kw.text});
+                if (self.diag.len > 0) {
+                    const msg = try self.diag.getMessage(self.arena);
+                    return self.fail(line, "compile invalid tag `{s}`: {s}", .{ kw.text, msg });
+                }
+
+                return self.fail(line, "compile invalid tag `{s}`", .{kw.text});
             };
             try out.append(self.arena, ptr_node);
             return;
@@ -669,6 +667,14 @@ pub const Parser = struct {
         const name = try ts.parseExpression(line, true);
         var assignments: std.ArrayList(ast.Set) = .empty;
         var loop: ?ast.RenderLoop = null;
+        var ignore_missing = false;
+
+        if (ts.peek() != null and ts.peek().?.isName("ignore")) {
+            if (ts.peekAt(1) == null or !ts.peekAt(1).?.isName("missing"))
+                return self.failAt(line, "expected `missing` after `ignore`");
+            ts.i += 2;
+            ignore_missing = true;
+        }
 
         if (ts.eatName("set")) {
             while (true) {
@@ -723,6 +729,13 @@ pub const Parser = struct {
             };
         }
 
+        if (ts.peek() != null and ts.peek().?.isName("ignore")) {
+            if (ts.peekAt(1) == null or !ts.peekAt(1).?.isName("missing"))
+                return self.failAt(line, "expected `missing` after `ignore`");
+            ts.i += 2;
+            ignore_missing = true;
+        }
+
         try ts.expectEnd(line);
 
         try out.append(self.arena, .{
@@ -730,6 +743,7 @@ pub const Parser = struct {
                 .name = name,
                 .assignments = assignments.items,
                 .loop = loop,
+                .ignore_missing = ignore_missing,
                 .line = line,
             },
         });

@@ -533,7 +533,7 @@ test "Env addMethod fail 2" {
     try testing.expectError(error.InvalidTemplateSyntax, out);
 
     const msg = try alloc.print("{f}", .{diag});
-    try testing.expectEqualStrings("line 1: 'addString' method call fail: (line 0: input error: user)", msg);
+    try testing.expectEqualStrings("line 1: 'addString' method call fail: input error: user", msg);
 }
 
 fn cy_set_fn(ctx: *vin.Ctx, input: vin.Value, args: vin.Args) vin.ArgsError!vin.Value {
@@ -674,7 +674,7 @@ test "Env addTag fail" {
     try testing.expectError(error.TemplateSyntaxError, tpl);
 
     const msg = try alloc.print("{f}", .{diag});
-    try testing.expectEqualStrings("line 1: invalid tag `addstrings`: (line 1: unknown tag `endaddstring`)", msg);
+    try testing.expectEqualStrings("line 1: compile invalid tag `addstrings`: unknown tag `endaddstring`", msg);
 }
 
 test "Env unknown tag fail" {
@@ -716,7 +716,7 @@ test "Env unknown tag fail 2" {
     try testing.expectError(error.TemplateSyntaxError, tpl);
 
     const msg = try env.getError();
-    try testing.expectEqualStrings("line 1: unknown tag `addstring`", msg);
+    try testing.expectEqualStrings("line 1: render invalid tag `addstrings`", msg);
 }
 
 const TestH2 = struct {
@@ -778,7 +778,7 @@ test "Env addTag fail 2" {
     try testing.expectError(error.TemplateSyntaxError, out);
 
     const msg = try alloc.print("{f}", .{diag});
-    try testing.expectEqualStrings("line 1: invalid tag `addstrings`", msg);
+    try testing.expectEqualStrings("line 1: render invalid tag `addstrings`", msg);
 }
 
 test "Env addTag fail 3" {
@@ -802,7 +802,7 @@ test "Env addTag fail 3" {
     try testing.expectError(error.TemplateSyntaxError, out);
 
     const msg = try tpl.getError();
-    try testing.expectEqualStrings("line 1: invalid tag `addstrings`", msg);
+    try testing.expectEqualStrings("line 1: render invalid tag `addstrings`", msg);
 }
 
 test "Value is and to" {

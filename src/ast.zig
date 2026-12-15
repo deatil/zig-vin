@@ -226,6 +226,7 @@ pub const Render = struct {
     name: *const Expr,
     assignments: []const Set = &.{},
     loop: ?RenderLoop = null,
+    ignore_missing: bool = false,
     line: usize,
 };
 

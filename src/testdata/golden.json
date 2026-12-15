@@ -4653,6 +4653,85 @@
     "trim_blocks": false
   },
   {
+    "autoescape": false,
+    "context": "{\"item\": \"C\"}",
+    "expect_error": false,
+    "keep_trailing_newline": false,
+    "lstrip_blocks": false,
+    "name": "render_ignore_missing",
+    "out": "ab",
+    "status": "ok",
+    "strict": false,
+    "template": "a{% render 'inc2' ignore missing with item as dd %}b",
+    "templates": {
+     "inc": "<{{ dd }}>"
+    },
+    "trim_blocks": false
+  },
+  {
+    "autoescape": false,
+    "context": "{\"item\": \"C\"}",
+    "expect_error": false,
+    "keep_trailing_newline": false,
+    "lstrip_blocks": false,
+    "name": "render_ignore_missing_end",
+    "out": "ab",
+    "status": "ok",
+    "strict": false,
+    "template": "a{% render 'inc2' with item as dd ignore missing %}b",
+    "templates": {
+     "inc": "<{{ dd }}>"
+    },
+    "trim_blocks": false
+  },
+  {
+    "autoescape": false,
+    "context": "{\"item\": \"C\"}",
+    "expect_error": false,
+    "keep_trailing_newline": false,
+    "lstrip_blocks": false,
+    "name": "render_ignore_missing_success",
+    "out": "a<C>b",
+    "status": "ok",
+    "strict": false,
+    "template": "a{% render 'inc' ignore missing with item as dd %}b",
+    "templates": {
+     "inc": "<{{ dd }}>"
+    },
+    "trim_blocks": false
+  },
+  {
+    "autoescape": false,
+    "context": "{}",
+    "expect_error": true,
+    "keep_trailing_newline": false,
+    "kind": "TemplateNotFound",
+    "lstrip_blocks": false,
+    "msg": "nope",
+    "name": "render_ignore_missing_errors",
+    "status": "error",
+    "strict": false,
+    "template": "a{% render 'inc2'%}b",
+    "templates": {},
+    "trim_blocks": false
+  },
+  {
+    "autoescape": false,
+    "context": "{\"item\": \"C\"}",
+    "expect_error": false,
+    "keep_trailing_newline": false,
+    "lstrip_blocks": false,
+    "name": "render_ignore_missing_end_success",
+    "out": "a<C>b",
+    "status": "ok",
+    "strict": false,
+    "template": "a{% render 'inc' with item as dd ignore missing %}b",
+    "templates": {
+     "inc": "<{{ dd }}>"
+    },
+    "trim_blocks": false
+  },
+  {
    "autoescape": false,
    "context": "{}",
    "expect_error": false,

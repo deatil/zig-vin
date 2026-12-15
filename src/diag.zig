@@ -1,16 +1,12 @@
 const std = @import("std");
 const Writer = std.Io.Writer;
+const Allocator = std.mem.Allocator;
 
 pub const Diagnostic = struct {
-    filename: []const u8 = "",
     /// 1-based line in the template source; 0 when unknown.
     line: usize = 0,
     buf: [512]u8 = undefined,
     len: usize = 0,
-
-    pub fn setFilename(self: *Diagnostic, filename: []const u8) void {
-        self.filename = filename;
-    }
 
     pub fn set(self: *Diagnostic, line: usize, comptime fmt: []const u8, args: anytype) void {
         self.line = line;
@@ -26,10 +22,14 @@ pub const Diagnostic = struct {
     }
 
     pub fn format(self: *const Diagnostic, writer: *Writer) Writer.Error!void {
-        if (self.filename.len > 0) {
-            try writer.print("line {d}: in template '{s}': {s}", .{ self.line, self.filename, self.message() });
-        }
-
         try writer.print("line {d}: {s}", .{ self.line, self.message() });
+    }
+
+    pub fn getMessage(self: *const Diagnostic, arena: Allocator) Allocator.Error![]const u8 {
+        return try arena.print("{s}", .{self.message()});
+    }
+
+    pub fn getAllMessage(self: *const Diagnostic, arena: Allocator) Allocator.Error![]const u8 {
+        return try arena.print("{f}", .{self});
     }
 };
