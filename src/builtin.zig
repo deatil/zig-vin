@@ -1896,6 +1896,12 @@ fn tIn(ctx: *Ctx, input: Value, args: Args) Error!bool {
 }
 
 pub const builtin_tests = [_]TestEntry{
+    .{ .name = "==", .func = cmpTest(.eq) },
+    .{ .name = "!=", .func = cmpTest(.ne) },
+    .{ .name = ">", .func = cmpTest(.gt) },
+    .{ .name = ">=", .func = cmpTest(.ge) },
+    .{ .name = "<", .func = cmpTest(.lt) },
+    .{ .name = "<=", .func = cmpTest(.le) },
     .{ .name = "boolean", .func = tBoolean },
     .{ .name = "defined", .func = tDefined },
     .{ .name = "divisibleby", .func = tDivisibleby },

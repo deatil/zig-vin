@@ -6308,6 +6308,34 @@
     "trim_blocks": false
   },
   {
+    "autoescape": false,
+    "context": "{}",
+    "expect_error": false,
+    "keep_trailing_newline": false,
+    "lstrip_blocks": false,
+    "name": "test_if_comparison_tests",
+    "out": "True|True|True|True|True|True",
+    "status": "ok",
+    "strict": false,
+    "template": "{% if 1 == 1 %}True{% endif %}|{% if 1 != 2 %}True{% endif %}|{% if 3 >= 2 %}True{% endif %}|{% if 3 > 2 %}True{% endif %}|{% if 1 <= 2 %}True{% endif %}|{% if 1 < 2 %}True{% endif %}",
+    "templates": {},
+    "trim_blocks": false
+  },
+  {
+    "autoescape": false,
+    "context": "{}",
+    "expect_error": false,
+    "keep_trailing_newline": false,
+    "lstrip_blocks": false,
+    "name": "test_if_comparison_tests_2",
+    "out": "True|True|True|True|True|True",
+    "status": "ok",
+    "strict": false,
+    "template": "{% if 1 == 2 %}{% else %}True{% endif %}|{% if 2 != 2 %}{% else %}True{% endif %}|{% if 1 >= 2 %}{% else %}True{% endif %}|{% if 1 > 2 %}{% else %}True{% endif %}|{% if 3 <= 2 %}{% else %}True{% endif %}|{% if 3 < 2 %}{% else %}True{% endif %}",
+    "templates": {},
+    "trim_blocks": false
+  },
+  {
    "autoescape": false,
    "context": "{\"name\": \"a\\\"b\", \"tags\": [\"x\", \"y\"]}",
    "expect_error": false,

@@ -1476,7 +1476,7 @@ pub const Stream = struct {
     pub fn parseTest(self: *Stream, input: *const Expr, line: usize) Error!*const Expr {
         const negated = self.eatName("not");
         const name_tok = self.next() orelse return self.p.failAt(line, "expected a test name after `is`");
-        if (name_tok.kind != .name) return self.p.failAt(line, "expected a test name after `is`");
+        if (name_tok.kind != .name) return self.p.failAt(line, "expected a test name type after `is`");
         var name = name_tok.text;
         // `is not none` reads as the `none` test, negated; `x is none` as itself.
         if (!self.p.registry.hasTest(self.p.registry.ctx, name)) {

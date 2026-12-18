@@ -1310,6 +1310,10 @@ pub const Renderer = struct {
             .user = self,
             .callFilter = callFilterThunk,
             .callTest = callTestThunk,
+            .callGlobal = callGlobalThunk,
+            .hasFilter = hasFilterThunk,
+            .hasTest = hasTestThunk,
+            .hasGlobal = hasGlobalThunk,
         };
     }
 
@@ -1335,6 +1339,31 @@ pub const Renderer = struct {
         const fn_ptr = self.lookup.test_fn(self.lookup.ctx, name) orelse return error.BadArgument;
         var sub = self.newCtx();
         return fn_ptr(&sub, input, args);
+    }
+
+    pub fn callGlobalThunk(ctx: *args_mod.Ctx, name: []const u8, args: args_mod.Args) Error!Value {
+        const self: *Renderer = @ptrCast(@alignCast(@constCast(ctx.user)));
+        const fn_ptr = self.lookup.global(self.lookup.ctx, name) orelse return error.BadArgument;
+        var sub = self.newCtx();
+        return fn_ptr(&sub, args);
+    }
+
+    pub fn hasFilterThunk(ctx: *args_mod.Ctx, name: []const u8) bool {
+        const self: *Renderer = @ptrCast(@alignCast(@constCast(ctx.user)));
+        _ = self.lookup.filter(self.lookup.ctx, name) orelse return false;
+        return true;
+    }
+
+    pub fn hasTestThunk(ctx: *args_mod.Ctx, name: []const u8) bool {
+        const self: *Renderer = @ptrCast(@alignCast(@constCast(ctx.user)));
+        _ = self.lookup.test_fn(self.lookup.ctx, name) orelse return false;
+        return true;
+    }
+
+    pub fn hasGlobalThunk(ctx: *args_mod.Ctx, name: []const u8) bool {
+        const self: *Renderer = @ptrCast(@alignCast(@constCast(ctx.user)));
+        _ = self.lookup.global(self.lookup.ctx, name) orelse return false;
+        return true;
     }
 
     pub fn applyFilter(self: *Renderer, name: []const u8, input: Value, args: args_mod.Args, line: usize) Error!Value {

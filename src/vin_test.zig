@@ -2689,3 +2689,44 @@ test "Env addTag executeNode" {
 
     try testing.expectEqualStrings("<>titlekkkk: 123", out);
 }
+
+fn greet_testdata_fn(ctx: *vin.Ctx, args: vin.Args) vin.Error!vin.Value {
+    const name_val = args.get(0, "name") orelse return error.BadArgument;
+    const s = ctx.toStr(name_val) catch return error.BadArgument;
+
+    const out = try ctx.arena.print("{s}", .{s});
+    return .{ .string = .{ .bytes = out, .safe = false } };
+}
+
+fn greet_test_fn(ctx: *vin.Ctx, _: vin.Args) vin.Error!vin.Value {
+    const out = try ctx.arena.print("{},{},{},{},{},{}|{s},{},{s}", .{ 
+        ctx.hasFilter(ctx, "center"), ctx.hasFilter(ctx, "abc"), 
+        ctx.hasTest(ctx, "eq"), ctx.hasTest(ctx, "abc"), 
+        ctx.hasGlobal(ctx, "cycler"), ctx.hasGlobal(ctx, "abc"), 
+
+        try ctx.toStr(try ctx.callFilter(ctx, "upper", .fromString("test123"), .{})), 
+        try ctx.callTest(ctx, "integer", .fromInt(22), .{}), 
+        try ctx.toStr(try ctx.callGlobal(ctx, "testdata", .{ .pos = &.{ .fromString("test223") }})), 
+    });
+    return .{ .string = .{ .bytes = out, .safe = false } };
+}
+
+test "Env function ctx test" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const alloc = arena.allocator();
+
+    var env = try vin.Environment.init(alloc, .{});
+    defer env.deinit();
+
+    try env.addGlobal("testdata", greet_testdata_fn);
+    try env.addGlobal("greet", greet_test_fn);
+
+    var tpl = try env.parse(">{{ greet() }}");
+    defer tpl.deinit();
+
+    const ctx = try vin.valueFrom(alloc, .{});
+    const out = try tpl.render(ctx);
+
+    try testing.expectEqualStrings(">true,false,true,false,true,false|TEST123,true,test223", out);
+}
