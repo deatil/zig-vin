@@ -176,7 +176,7 @@ pub const Environment = struct {
         self.* = undefined;
     }
 
-    pub fn getError(self: Self) ![]const u8 {
+    pub fn getError(self: Self) Error![]const u8 {
         if (self.diag) |d| {
             const err = try self.gpa.print("{f}", .{d});
             return err;
@@ -320,7 +320,7 @@ pub const Environment = struct {
         return self.execute(source, context);
     }
 
-    pub fn getTemplate(self: *Self, tpl: []const u8) !Template {
+    pub fn getTemplate(self: *Self, tpl: []const u8) Error!Template {
         var scratch: Diagnostic = .{};
         var d = self.diag orelse &scratch;
 
@@ -338,14 +338,14 @@ pub const Environment = struct {
         }
 
         d.set(0, "Template '{s}' not found", .{tpl});
-        return error.LoaderInvalid;
+        return error.LoaderFailed;
     }
 
-    pub fn fromFile(self: *Self, filename: []const u8) !Template {
+    pub fn fromFile(self: *Self, filename: []const u8) Error!Template {
         return self.getTemplate(filename);
     }
 
-    pub fn fromCache(self: *Self, filename: []const u8) !Template {
+    pub fn fromCache(self: *Self, filename: []const u8) Error!Template {
         if (self.template_caches.get(filename)) |t| {
             return t;
         }
@@ -360,7 +360,7 @@ pub const Environment = struct {
         self.template_caches.clearAndFree(self.gpa);
     }
 
-    pub fn render(self: *Self, filename: []const u8, context: Value) ![]u8 {
+    pub fn render(self: *Self, filename: []const u8, context: Value) Error![]u8 {
         var tmpl = try self.getTemplate(filename);
         defer tmpl.deinit();
 
@@ -436,7 +436,7 @@ pub const Environment = struct {
         arena: Allocator,
         source: []const u8,
         diag: *Diagnostic,
-    ) parser.Error!ast.Parsed {
+    ) Error!ast.Parsed {
         const self: *const Environment = @ptrCast(@alignCast(ctx));
 
         const lexed = try lexer.lex(arena, source, .{
@@ -486,7 +486,7 @@ pub const Template = struct {
         self.diag = &diagn;
     }
 
-    pub fn getError(self: Template) ![]const u8 {
+    pub fn getError(self: Template) Error![]const u8 {
         if (self.diag) |d| {
             const err = try self.gpa.print("{f}", .{d});
             return err;

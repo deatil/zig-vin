@@ -1066,7 +1066,7 @@ test "MultiLoader" {
     }
     {
         const out = env.render("sub2/show5", ctx);
-        try testing.expectError(error.LoaderInvalid, out);
+        try testing.expectError(error.LoaderFailed, out);
     }
 }
 
@@ -2354,7 +2354,7 @@ test "env getTemplate and fromFile" {
 
         const tpl = env.fromFile("child2");
 
-        try testing.expectError(error.LoaderInvalid, tpl);
+        try testing.expectError(error.LoaderFailed, tpl);
         try testing.expectEqualStrings(
             "line 0: Template 'child2' not found",
             try alloc.print("{f}", .{diag}),
@@ -2366,7 +2366,7 @@ test "env getTemplate and fromFile" {
 
         const tpl = env2.fromFile("child2");
 
-        try testing.expectError(error.LoaderInvalid, tpl);
+        try testing.expectError(error.LoaderFailed, tpl);
         try testing.expectEqualStrings(
             "line 0: Template 'child2' not found",
             try env2.getError(),
