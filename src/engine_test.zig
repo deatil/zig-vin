@@ -125,7 +125,7 @@ test "a caller can register its own filter and test" {
     var env = try vin.Environment.init(gpa, .{});
     defer env.deinit();
     try env.addFilter("netmask", struct {
-        fn f(ctx: *vin.Ctx, input: vin.Value, args: vin.Args) vin.ArgsError!vin.Value {
+        fn f(ctx: *vin.Ctx, input: vin.Value, args: vin.Args) vin.Error!vin.Value {
             _ = args;
             const bits = switch (input) {
                 .integer => |i| i,
@@ -139,7 +139,7 @@ test "a caller can register its own filter and test" {
         }
     }.f);
     try env.addTest("private", struct {
-        fn f(ctx: *vin.Ctx, input: vin.Value, args: vin.Args) vin.ArgsError!bool {
+        fn f(ctx: *vin.Ctx, input: vin.Value, args: vin.Args) vin.Error!bool {
             _ = args;
             const s = try ctx.toStr(input);
             return std.mem.startsWith(u8, s, "10.") or std.mem.startsWith(u8, s, "192.168.");
@@ -277,7 +277,7 @@ test "a macro in an imported template can use a filter the CALLER registered" {
     var env = try vin.Environment.initWithLoader(gpa, .{}, map.loader());
     defer env.deinit();
     try env.addFilter("netbits", struct {
-        fn f(ctx: *vin.Ctx, input: vin.Value, args: vin.Args) vin.ArgsError!vin.Value {
+        fn f(ctx: *vin.Ctx, input: vin.Value, args: vin.Args) vin.Error!vin.Value {
             _ = ctx;
             _ = args;
             const s = switch (input) {

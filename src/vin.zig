@@ -4,6 +4,8 @@ const Writer = std.Io.Writer;
 const Alignment = std.mem.Alignment;
 const Allocator = std.mem.Allocator;
 
+const consts = @import("consts.zig");
+
 pub const value = @import("value.zig");
 pub const ast = @import("ast.zig");
 pub const lexer = @import("lexer.zig");
@@ -61,28 +63,25 @@ pub const MapLoader = loaders.MapLoader;
 pub const DynMapLoader = loaders.DynMapLoader;
 pub const DirLoader = loaders.DirLoader;
 pub const MultiLoader = loaders.MultiLoader;
-pub const LoaderError = loaders.Error;
 /// The lexical half of `DirLoader`'s containment, exported so a caller writing
 /// its own filesystem loader can reuse exactly the same rules.
 pub const checkTemplateName = loaders.checkName;
 pub const UndefinedPolicy = renders.UndefinedPolicy;
 
-pub const ArgsError = args.Error;
-pub const ValueError = errors.ValueError;
-pub const CompileError = parser.Error;
-pub const RenderError = renders.Error;
-pub const Error = CompileError || RenderError;
+pub const ValueError = value.Error;
+pub const LoaderError = loaders.Error;
+pub const Error = errors.Error;
 
 pub const Ctx = args.Ctx;
 pub const Args = args.Args;
 pub const Kwarg = args.Kwarg;
 
-pub const FilterFn = args.FilterFn;
-pub const TestFn = args.TestFn;
-pub const GlobalFn = args.GlobalFn;
-pub const MethodFn = args.MethodFn;
-pub const FunctionFn = args.FunctionFn;
-pub const TagFn = parser.TagFn;
+pub const FilterFn = consts.FilterFn;
+pub const TestFn = consts.TestFn;
+pub const GlobalFn = consts.GlobalFn;
+pub const MethodFn = consts.MethodFn;
+pub const FunctionFn = consts.FunctionFn;
+pub const TagFn = consts.TagFn;
 
 pub const Options = struct {
     autoescape: bool = false,
@@ -263,7 +262,7 @@ pub const Environment = struct {
     /// Parse `source` into a reusable `Template`. The template copies the
     /// source, so `source` need not outlive the call. `diag` (optional) is
     /// filled in on `error.TemplateSyntaxError`.
-    pub fn parse(self: *Self, source: []const u8) CompileError!Template {
+    pub fn parse(self: *Self, source: []const u8) Error!Template {
         var scratch: Diagnostic = .{};
         const d = self.diag orelse &scratch;
 
@@ -301,11 +300,11 @@ pub const Environment = struct {
         };
     }
 
-    pub fn compile(self: *Self, source: []const u8) CompileError!Template {
+    pub fn compile(self: *Self, source: []const u8) Error!Template {
         return self.parse(source);
     }
 
-    pub fn fromString(self: *Self, source: []const u8) CompileError!Template {
+    pub fn fromString(self: *Self, source: []const u8) Error!Template {
         return self.parse(source);
     }
 
@@ -497,16 +496,16 @@ pub const Template = struct {
     }
 
     /// Execute to a freshly allocated buffer owned by the caller.
-    pub fn execute(self: *Template, ctx: Value) RenderError![]u8 {
+    pub fn execute(self: *Template, ctx: Value) Error![]u8 {
         return self.render(ctx);
     }
 
-    pub fn executeWriter(self: *Template, out: *Writer, ctx: Value) RenderError!void {
+    pub fn executeWriter(self: *Template, out: *Writer, ctx: Value) Error!void {
         try self.renderTo(out, ctx);
     }
 
     /// Render to a freshly allocated buffer owned by the caller.
-    pub fn render(self: *Template, context: Value) RenderError![]u8 {
+    pub fn render(self: *Template, context: Value) Error![]u8 {
         var aw: Writer.Allocating = .init(self.gpa);
         errdefer aw.deinit();
 
@@ -516,7 +515,7 @@ pub const Template = struct {
 
     /// Render into `out` backs a scratch arena that is released before
     /// this returns, so intermediate values never outlive the call.
-    pub fn renderTo(self: *Template, out: *Writer, context: Value) RenderError!void {
+    pub fn renderTo(self: *Template, out: *Writer, context: Value) Error!void {
         var scratch: Diagnostic = .{};
         const d = self.diag orelse &scratch;
 

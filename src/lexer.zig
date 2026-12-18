@@ -5,7 +5,7 @@ const mem = std.mem;
 const diags = @import("diag.zig");
 const errors = @import("errors.zig");
 
-pub const Error = errors.CompileError;
+pub const Error = errors.Error;
 pub const Diagnostic = diags.Diagnostic;
 
 pub const Delimiters = struct {

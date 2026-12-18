@@ -10,21 +10,23 @@ const args_mod = @import("args.zig");
 const lexer = @import("lexer.zig");
 const parsers = @import("parser.zig");
 const renders = @import("render.zig");
+const errors = @import("errors.zig");
+const consts = @import("consts.zig");
+
 const pprint = @import("pprint.zig");
 const fformat = @import("fformat.zig");
 
+const Error = errors.Error;
 const Ctx = args_mod.Ctx;
 const Args = args_mod.Args;
 const Value = value.Value;
-const Error = value.Error;
 const TemplateWriter = renders.TemplateWriter;
-const RenderError = renders.Error;
 
-const FilterEntry = struct { name: []const u8, func: args_mod.FilterFn };
-const TestEntry = struct { name: []const u8, func: args_mod.TestFn };
-const GlobalEntry = struct { name: []const u8, func: args_mod.GlobalFn };
-const MethodEntry = struct { name: []const u8, func: args_mod.MethodFn };
-const TagEntry = struct { name: []const u8, func: parsers.TagFn };
+const FilterEntry = struct { name: []const u8, func: consts.FilterFn };
+const TestEntry = struct { name: []const u8, func: consts.TestFn };
+const GlobalEntry = struct { name: []const u8, func: consts.GlobalFn };
+const MethodEntry = struct { name: []const u8, func: consts.MethodFn };
+const TagEntry = struct { name: []const u8, func: consts.TagFn };
 
 fn titleMethod(ctx: *Ctx, input: Value) Error!Value {
     const s = try ctx.toStr(input);
@@ -1254,7 +1256,7 @@ const GroupCtx = struct {
     arena: Allocator,
     tuple: []Value,
 
-    pub fn setAttr(ctx: *anyopaque, fctx: *Ctx, name: []const u8, val: Value) args_mod.Error!void {
+    pub fn setAttr(ctx: *anyopaque, fctx: *Ctx, name: []const u8, val: Value) value.Error!void {
         _ = fctx;
 
         var self: *GroupCtx = @ptrCast(@alignCast(ctx));
@@ -1272,7 +1274,7 @@ const GroupCtx = struct {
         return error.BadArgument;
     }
 
-    pub fn getAttr(ctx: *anyopaque, fctx: *Ctx, name: []const u8) args_mod.Error!Value {
+    pub fn getAttr(ctx: *anyopaque, fctx: *Ctx, name: []const u8) value.Error!Value {
         _ = fctx;
 
         const self: *GroupCtx = @ptrCast(@alignCast(ctx));
@@ -1284,7 +1286,7 @@ const GroupCtx = struct {
         return .{ .undef = .{ .name = name } };
     }
 
-    pub fn setItem(ctx: *anyopaque, fctx: *Ctx, idx: Value, val: Value) args_mod.Error!void {
+    pub fn setItem(ctx: *anyopaque, fctx: *Ctx, idx: Value, val: Value) value.Error!void {
         _ = fctx;
 
         var self: *GroupCtx = @ptrCast(@alignCast(ctx));
@@ -1302,7 +1304,7 @@ const GroupCtx = struct {
         return error.BadArgument;
     }
 
-    pub fn getItem(ctx: *anyopaque, fctx: *Ctx, idx: Value) args_mod.Error!Value {
+    pub fn getItem(ctx: *anyopaque, fctx: *Ctx, idx: Value) value.Error!Value {
         _ = fctx;
 
         const self: *GroupCtx = @ptrCast(@alignCast(ctx));
@@ -1318,7 +1320,7 @@ const GroupCtx = struct {
         return error.BadArgument;
     }
 
-    pub fn toString(ctx: *anyopaque) args_mod.Error![]const u8 {
+    pub fn toString(ctx: *anyopaque) value.Error![]const u8 {
         const self: *GroupCtx = @ptrCast(@alignCast(ctx));
 
         const v: Value = .fromTuple(self.tuple);
@@ -1327,7 +1329,7 @@ const GroupCtx = struct {
         return str;
     }
 
-    pub fn toSlice(ctx: *anyopaque) args_mod.Error![]const Value {
+    pub fn toSlice(ctx: *anyopaque) value.Error![]const Value {
         const self: *GroupCtx = @ptrCast(@alignCast(ctx));
         return self.tuple;
     }
@@ -1877,7 +1879,7 @@ fn tLowerTest(ctx: *Ctx, input: Value, args: Args) Error!bool {
     return has_alpha;
 }
 
-fn cmpTest(comptime op: value.CmpOp) args_mod.TestFn {
+fn cmpTest(comptime op: value.CmpOp) consts.TestFn {
     return struct {
         fn f(ctx: *Ctx, input: Value, args: Args) Error!bool {
             _ = ctx;
@@ -1931,7 +1933,7 @@ const Cycler = struct {
     items: []const Value,
     pos: usize = 0,
 
-    pub fn callFn(ctx: *anyopaque, fctx: *Ctx, method: []const u8, args: Args) Error!Value {
+    pub fn callFn(ctx: *anyopaque, fctx: *Ctx, method: []const u8, args: Args) value.Error!Value {
         _ = fctx;
         _ = args;
 
@@ -1955,7 +1957,7 @@ const Cycler = struct {
         return error.InvalidMethod;
     }
 
-    pub fn getAttr(ctx: *anyopaque, fctx: *Ctx, name: []const u8) Error!Value {
+    pub fn getAttr(ctx: *anyopaque, fctx: *Ctx, name: []const u8) value.Error!Value {
         _ = fctx;
 
         const self: *Cycler = @ptrCast(@alignCast(ctx));
@@ -1990,7 +1992,7 @@ const Joiner = struct {
     sep: Value,
     used: bool = false,
 
-    pub fn callFn(ctx: *anyopaque, fctx: *Ctx, args: Args) Error!Value {
+    pub fn callFn(ctx: *anyopaque, fctx: *Ctx, args: Args) value.Error!Value {
         _ = fctx;
         _ = args;
 
@@ -2498,7 +2500,7 @@ pub const builtin_methods = [_]MethodEntry{
 const IncrementCtx = struct {
     name: []const u8,
 
-    fn renderFn(ctx: *const anyopaque, render_ctx: *Ctx, _: *TemplateWriter) RenderError!void {
+    fn renderFn(ctx: *const anyopaque, render_ctx: *Ctx, _: *TemplateWriter) Error!void {
         const self: *const IncrementCtx = @ptrCast(@alignCast(ctx));
         var r: *renders.Renderer = @ptrCast(@alignCast(render_ctx.user));
 
@@ -2550,7 +2552,7 @@ fn tagIncrement(
 const DecrementCtx = struct {
     name: []const u8,
 
-    fn renderFn(ctx: *const anyopaque, render_ctx: *Ctx, _: *TemplateWriter) RenderError!void {
+    fn renderFn(ctx: *const anyopaque, render_ctx: *Ctx, _: *TemplateWriter) Error!void {
         const self: *const DecrementCtx = @ptrCast(@alignCast(ctx));
         var r: *renders.Renderer = @ptrCast(@alignCast(render_ctx.user));
 
@@ -2619,7 +2621,7 @@ const IfChangedCtx = struct {
         key: []const u8,
         current: Value,
         line: usize,
-    ) RenderError!void {
+    ) Error!void {
         const pair = r.arena.alloc(Value, 2) catch return error.TemplateSyntaxError;
         pair[0] = .{ .boolean = true };
         pair[1] = current;
@@ -2631,7 +2633,7 @@ const IfChangedCtx = struct {
     fn renderNodesToOwned(
         r: *renders.Renderer,
         nodes: []const ast.Node,
-    ) RenderError![]const u8 {
+    ) Error![]const u8 {
         var aw: Writer.Allocating = .init(r.arena);
         var sub: renders.TemplateWriter = .{
             .inner = &aw.writer,
@@ -2650,7 +2652,7 @@ const IfChangedCtx = struct {
         return aw.written();
     }
 
-    fn renderFn(ctx: *const anyopaque, render_ctx: *Ctx, _: *TemplateWriter) RenderError!void {
+    fn renderFn(ctx: *const anyopaque, render_ctx: *Ctx, _: *TemplateWriter) Error!void {
         const self: *const IfChangedCtx = @ptrCast(@alignCast(ctx));
         var r: *renders.Renderer = @ptrCast(@alignCast(render_ctx.user));
 

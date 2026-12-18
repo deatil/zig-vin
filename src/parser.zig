@@ -6,13 +6,14 @@ const lex = @import("lexer.zig");
 const ast = @import("ast.zig");
 const value = @import("value.zig");
 const errors = @import("errors.zig");
+const consts = @import("consts.zig");
 
 const Token = lex.Token;
 const Expr = ast.Expr;
 const Node = ast.Node;
 const Value = value.Value;
 
-pub const Error = errors.CompileError;
+pub const Error = errors.Error;
 pub const Diagnostic = lex.Diagnostic;
 
 /// Bounds the parser enforces on the *shape* of one template's source.
@@ -43,7 +44,7 @@ pub const Limits = struct {
     max_nesting_depth: usize = 256,
 };
 
-pub const TagFn = *const fn (parser: *Parser, kw: Token, rest: []const Token) Error!Node;
+pub const TagFn = consts.TagFn;
 
 /// How the parser asks the environment whether a filter/test name exists.
 pub const Registry = struct {

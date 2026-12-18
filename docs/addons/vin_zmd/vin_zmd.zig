@@ -19,7 +19,7 @@ const MdContext = struct {
     source: ?*const vin.Expr,
     line: usize,
 
-    pub fn renderFn(ctx: *anyopaque, render_ctx: *vin.Ctx, _: *vin.TemplateWriter) vin.RenderError!void {
+    pub fn renderFn(ctx: *anyopaque, render_ctx: *vin.Ctx, _: *vin.TemplateWriter) vin.Error!void {
         const self: *MdContext = @ptrCast(@alignCast(ctx));
         const renderer: *vin.Renderer = @ptrCast(@alignCast(render_ctx.user));
 
@@ -61,7 +61,7 @@ pub fn tagMd(
     parser: *vin.Parser,
     kw: vin.Token,
     rest: []const vin.Token,
-) vin.CompileError!vin.Node {
+) vin.Error!vin.Node {
     const line = kw.line;
     var ts: vin.Stream = .{ .toks = rest, .p = parser };
 

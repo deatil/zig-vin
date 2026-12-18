@@ -246,7 +246,7 @@ there.
 ### Registering your own
 
 ```zig
-fn fNetmask(ctx: *vin.Ctx, input: vin.Value, args: vin.Args) vin.ArgsError!vin.Value {
+fn fNetmask(ctx: *vin.Ctx, input: vin.Value, args: vin.Args) vin.Error!vin.Value {
     _ = args;
     const bits = switch (input) { .integer => |i| i, else => return error.TypeMismatch };
     // ctx.arena is the render arena; ctx.toStr(v) honours the undefined policy.

@@ -19,13 +19,14 @@ pub const ValueError = error{
     InvalidTemplateSyntax,
 };
 
-pub const CompileError = error{
+pub const LoaderError = error{
     OutOfMemory,
-    TemplateSyntaxError,
-    TooDeep,
+    /// The loader could not answer — an I/O failure, a file too large, a name
+    /// the loader refuses. Distinct from "not found", which is `null`.
+    LoaderFailed,
 };
 
-pub const RenderError = ValueError || error{
+pub const Error = ValueError || LoaderError || error{
     /// The output exceeded `Options.max_output_bytes`.
     OutputTooLarge,
     /// The render's total scratch allocation exceeded
@@ -59,11 +60,4 @@ pub const RenderError = ValueError || error{
     LoopBreak,
     /// A `{% while %}` tag exceeded `Options.max_while_iterations`.
     LoopLimitExceeded,
-};
-
-pub const LoaderError = error{
-    OutOfMemory,
-    /// The loader could not answer — an I/O failure, a file too large, a name
-    /// the loader refuses. Distinct from "not found", which is `null`.
-    LoaderFailed,
 };

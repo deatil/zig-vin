@@ -282,14 +282,14 @@ test "DirLoader create with Value create" {
     }
 }
 
-fn greet_fn(ctx: *vin.Ctx, args: vin.Args) vin.ArgsError!vin.Value {
+fn greet_fn(ctx: *vin.Ctx, args: vin.Args) vin.Error!vin.Value {
     const name_val = args.get(0, "name") orelse return error.BadArgument;
     const s = ctx.toStr(name_val) catch return error.BadArgument;
     const out = try ctx.arena.dupe(u8, s);
     return .{ .string = .{ .bytes = out, .safe = false } };
 }
 
-fn greet2_fn(ctx: *vin.Ctx, args: vin.Args) vin.ArgsError!vin.Value {
+fn greet2_fn(ctx: *vin.Ctx, args: vin.Args) vin.Error!vin.Value {
     const name_val = args.get(0, "name") orelse return error.BadArgument;
     const tul_val = args.get(1, "tul") orelse return error.BadArgument;
 
@@ -300,7 +300,7 @@ fn greet2_fn(ctx: *vin.Ctx, args: vin.Args) vin.ArgsError!vin.Value {
     return .{ .string = .{ .bytes = out, .safe = false } };
 }
 
-fn greet3_fn(ctx: *vin.Ctx, args: vin.Args) vin.ArgsError!vin.Value {
+fn greet3_fn(ctx: *vin.Ctx, args: vin.Args) vin.Error!vin.Value {
     const name_val = args.byName("name") orelse return error.BadArgument;
     const tul_val = args.byName("tul") orelse return error.BadArgument;
 
@@ -400,7 +400,7 @@ test "Env addGlobal fail 2" {
     try testing.expectEqualStrings("line 1: 'greet3' call fail", msg);
 }
 
-fn greet_io_fn(ctx: *vin.Ctx, args: vin.Args) vin.ArgsError!vin.Value {
+fn greet_io_fn(ctx: *vin.Ctx, args: vin.Args) vin.Error!vin.Value {
     const name_val = args.byName("name") orelse return error.BadArgument;
     const tul_val = args.byName("tul") orelse return error.BadArgument;
 
@@ -436,7 +436,7 @@ test "Env addGlobal with io" {
     try testing.expectEqualStrings("<fn2: Text,23678,17", out);
 }
 
-fn addString_fn(ctx: *vin.Ctx, input: vin.Value, args: vin.Args) vin.ArgsError!vin.Value {
+fn addString_fn(ctx: *vin.Ctx, input: vin.Value, args: vin.Args) vin.Error!vin.Value {
     const name_val = args.byName("name") orelse return error.BadArgument;
     const n = ctx.toStr(name_val) catch return error.BadArgument;
 
@@ -494,7 +494,7 @@ test "Env addMethod fail" {
     try testing.expectEqualStrings("line 1: 'addString' method call fail", msg);
 }
 
-fn addString_fn2(ctx: *vin.Ctx, input: vin.Value, args: vin.Args) vin.ArgsError!vin.Value {
+fn addString_fn2(ctx: *vin.Ctx, input: vin.Value, args: vin.Args) vin.Error!vin.Value {
     const name_val = args.byName("name") orelse return error.BadArgument;
     const n = ctx.toStr(name_val) catch return error.BadArgument;
 
@@ -536,7 +536,7 @@ test "Env addMethod fail 2" {
     try testing.expectEqualStrings("line 1: 'addString' method call fail: input error: user", msg);
 }
 
-fn cy_set_fn(ctx: *vin.Ctx, input: vin.Value, args: vin.Args) vin.ArgsError!vin.Value {
+fn cy_set_fn(ctx: *vin.Ctx, input: vin.Value, args: vin.Args) vin.Error!vin.Value {
     const name_val = args.byName("name") orelse return error.BadArgument;
 
     if (input != .namespace) return error.TypeMismatch;
@@ -602,7 +602,7 @@ const TestH = struct {
     name: []const u8,
     data: []const vin.Node,
 
-    pub fn test_fn(ctx: *const anyopaque, render_ctx: *vin.Ctx, writer: *vin.TemplateWriter) vin.RenderError!void {
+    pub fn test_fn(ctx: *const anyopaque, render_ctx: *vin.Ctx, writer: *vin.TemplateWriter) vin.Error!void {
         const self: *const TestH = @ptrCast(@alignCast(ctx));
         var r: *vin.Renderer = @ptrCast(@alignCast(render_ctx.user));
 
@@ -611,7 +611,7 @@ const TestH = struct {
     }
 };
 
-fn tag_addstrings_fn(parser: *vin.Parser, kw: vin.Token, rest: []const vin.Token) vin.CompileError!vin.Node {
+fn tag_addstrings_fn(parser: *vin.Parser, kw: vin.Token, rest: []const vin.Token) vin.Error!vin.Node {
     const line = kw.line;
     var ts: vin.Stream = .{ .toks = rest, .p = parser };
     const name = try ts.expect(.name, line, "expected a addstrings name");
@@ -724,14 +724,14 @@ const TestH2 = struct {
     name: []const u8,
     data: []const vin.Node,
 
-    pub fn test_fn(ctx: *const anyopaque, _: *vin.Ctx, _: *vin.TemplateWriter) vin.RenderError!void {
+    pub fn test_fn(ctx: *const anyopaque, _: *vin.Ctx, _: *vin.TemplateWriter) vin.Error!void {
         _ = ctx;
 
         return error.TemplateSyntaxError;
     }
 };
 
-fn tag_addstrings_fn2(parser: *vin.Parser, kw: vin.Token, rest: []const vin.Token) vin.CompileError!vin.Node {
+fn tag_addstrings_fn2(parser: *vin.Parser, kw: vin.Token, rest: []const vin.Token) vin.Error!vin.Node {
     const line = kw.line;
     var ts: vin.Stream = .{ .toks = rest, .p = parser };
     const name = try ts.expect(.name, line, "expected a addstrings name");
@@ -927,7 +927,7 @@ test "Value is and to" {
 const TestBA = struct {
     name: []const u8,
 
-    pub fn test_fn(ctx: *anyopaque, fctx: *vin.Ctx, method: []const u8, args: vin.Args) vin.ArgsError!vin.Value {
+    pub fn test_fn(ctx: *anyopaque, fctx: *vin.Ctx, method: []const u8, args: vin.Args) vin.ValueError!vin.Value {
         _ = fctx;
 
         var self: *TestBA = @ptrCast(@alignCast(ctx));
@@ -1128,13 +1128,13 @@ test "for loop with continue and break fail" {
     }
 }
 
-fn fLength_test_fn(ctx: *vin.Ctx, input: vin.Value, args: vin.Args) vin.ArgsError!vin.Value {
+fn fLength_test_fn(ctx: *vin.Ctx, input: vin.Value, args: vin.Args) vin.Error!vin.Value {
     _ = ctx;
     _ = args;
     return .{ .integer = @intCast(try value.length(input)) };
 }
 
-fn tOdd_test_fn(ctx: *vin.Ctx, input: vin.Value, args: vin.Args) vin.ArgsError!bool {
+fn tOdd_test_fn(ctx: *vin.Ctx, input: vin.Value, args: vin.Args) vin.Error!bool {
     _ = ctx;
     _ = args;
     if (input != .integer) return error.TypeMismatch;
@@ -1199,7 +1199,7 @@ test "env bans" {
 }
 
 const TestCaller = struct {
-    pub fn test_fn(ctx: *anyopaque, fctx: *vin.Ctx, args: vin.Args) vin.ArgsError!vin.Value {
+    pub fn test_fn(ctx: *anyopaque, fctx: *vin.Ctx, args: vin.Args) vin.ValueError!vin.Value {
         _ = ctx;
         _ = fctx;
 
@@ -1236,7 +1236,7 @@ test "value caller" {
     try testing.expectEqualStrings("<>test-data", out);
 }
 
-fn test_caller_fn(ctx: *vin.Ctx, args: vin.Args) vin.ArgsError!vin.Value {
+fn test_caller_fn(ctx: *vin.Ctx, args: vin.Args) vin.ValueError!vin.Value {
     _ = ctx;
 
     const name_val = args.get(0, "name") orelse return error.BadArgument;
@@ -1307,7 +1307,7 @@ test "value caller fail" {
 const TestBA2 = struct {
     name: []const u8,
 
-    pub fn setAttr(ctx: *anyopaque, fctx: *vin.Ctx, name: []const u8, val: vin.Value) vin.ArgsError!void {
+    pub fn setAttr(ctx: *anyopaque, fctx: *vin.Ctx, name: []const u8, val: vin.Value) vin.ValueError!void {
         _ = fctx;
 
         var self: *TestBA2 = @ptrCast(@alignCast(ctx));
@@ -1321,7 +1321,7 @@ const TestBA2 = struct {
         return error.BadArgument;
     }
 
-    pub fn getAttr(ctx: *anyopaque, fctx: *vin.Ctx, name: []const u8) vin.ArgsError!vin.Value {
+    pub fn getAttr(ctx: *anyopaque, fctx: *vin.Ctx, name: []const u8) vin.ValueError!vin.Value {
         _ = fctx;
 
         const self: *TestBA2 = @ptrCast(@alignCast(ctx));
@@ -1370,7 +1370,7 @@ const TestBA3 = struct {
     iv: i64,
     fv: f64,
 
-    pub fn setItem(ctx: *anyopaque, fctx: *vin.Ctx, idx: vin.Value, val: vin.Value) vin.ArgsError!void {
+    pub fn setItem(ctx: *anyopaque, fctx: *vin.Ctx, idx: vin.Value, val: vin.Value) vin.ValueError!void {
         _ = fctx;
 
         var self: *TestBA3 = @ptrCast(@alignCast(ctx));
@@ -1406,7 +1406,7 @@ const TestBA3 = struct {
         return error.BadArgument;
     }
 
-    pub fn getItem(ctx: *anyopaque, fctx: *vin.Ctx, idx: vin.Value) vin.ArgsError!vin.Value {
+    pub fn getItem(ctx: *anyopaque, fctx: *vin.Ctx, idx: vin.Value) vin.ValueError!vin.Value {
         _ = fctx;
 
         const self: *TestBA3 = @ptrCast(@alignCast(ctx));
@@ -1480,7 +1480,7 @@ test "value callable getItem" {
 const TestBA5 = struct {
     arena: Allocator,
 
-    pub fn toString(ctx: *anyopaque) vin.ArgsError![]const u8 {
+    pub fn toString(ctx: *anyopaque) vin.ValueError![]const u8 {
         const self: *TestBA5 = @ptrCast(@alignCast(ctx));
 
         const v = vin.valueFrom(self.arena, .{
@@ -2399,7 +2399,7 @@ test "env getTemplate and fromFile" {
     }
 }
 
-fn greet8_fn(ctx: *vin.Ctx, args: vin.Args) vin.ArgsError!vin.Value {
+fn greet8_fn(ctx: *vin.Ctx, args: vin.Args) vin.Error!vin.Value {
     const name_val = args.get(0, "name") orelse return error.BadArgument;
     const name1_val = args.get(1, "name1") orelse return error.BadArgument;
     const name2_val = args.get(2, "name2") orelse return error.BadArgument;
@@ -2631,7 +2631,7 @@ const TestE = struct {
     name: []const u8,
     data: []const vin.Node,
 
-    pub fn test_fn(ctx: *const anyopaque, render_ctx: *vin.Ctx, writer: *vin.TemplateWriter) vin.RenderError!void {
+    pub fn test_fn(ctx: *const anyopaque, render_ctx: *vin.Ctx, writer: *vin.TemplateWriter) vin.Error!void {
         const self: *const TestH = @ptrCast(@alignCast(ctx));
         var r: *vin.Renderer = @ptrCast(@alignCast(render_ctx.user));
 
@@ -2645,7 +2645,7 @@ const TestE = struct {
     }
 };
 
-fn tag_addstrings2_fn(parser: *vin.Parser, kw: vin.Token, rest: []const vin.Token) vin.CompileError!vin.Node {
+fn tag_addstrings2_fn(parser: *vin.Parser, kw: vin.Token, rest: []const vin.Token) vin.Error!vin.Node {
     const line = kw.line;
     var ts: vin.Stream = .{ .toks = rest, .p = parser };
     const name = try ts.expect(.name, line, "expected a addstrings name");

@@ -4,6 +4,7 @@ const Writer = std.Io.Writer;
 const Allocator = std.mem.Allocator;
 const mem = std.mem;
 
+const consts = @import("consts.zig");
 const ast = @import("ast.zig");
 const value = @import("value.zig");
 const args_mod = @import("args.zig");
@@ -17,7 +18,7 @@ const Expr = ast.Expr;
 const Node = ast.Node;
 const Diagnostic = diags.Diagnostic;
 
-pub const Error = errors.RenderError;
+pub const Error = errors.Error;
 
 pub const UndefinedPolicy = enum {
     /// Any *use* of an undefined value is an error, including rendering it.
@@ -55,10 +56,10 @@ pub const Options = struct {
 /// this file depending on the environment.
 pub const Lookup = struct {
     ctx: *const anyopaque,
-    filter: *const fn (ctx: *const anyopaque, name: []const u8) ?args_mod.FilterFn,
-    test_fn: *const fn (ctx: *const anyopaque, name: []const u8) ?args_mod.TestFn,
-    global: *const fn (ctx: *const anyopaque, name: []const u8) ?args_mod.GlobalFn,
-    method: *const fn (ctx: *const anyopaque, name: []const u8) ?args_mod.MethodFn,
+    filter: *const fn (ctx: *const anyopaque, name: []const u8) ?consts.FilterFn,
+    test_fn: *const fn (ctx: *const anyopaque, name: []const u8) ?consts.TestFn,
+    global: *const fn (ctx: *const anyopaque, name: []const u8) ?consts.GlobalFn,
+    method: *const fn (ctx: *const anyopaque, name: []const u8) ?consts.MethodFn,
     global_value: *const fn (ctx: *const anyopaque, name: []const u8) ?Value,
     /// Where `{% extends %}`/`{% include %}`/`{% import %}` get their bytes.
     /// `null` makes every composition tag `error.NoLoader` — a template that
@@ -1312,7 +1313,7 @@ pub const Renderer = struct {
         };
     }
 
-    pub fn callFilterThunk(ctx: *args_mod.Ctx, name: []const u8, input: Value, args: args_mod.Args) args_mod.Error!Value {
+    pub fn callFilterThunk(ctx: *args_mod.Ctx, name: []const u8, input: Value, args: args_mod.Args) Error!Value {
         const self: *Renderer = @ptrCast(@alignCast(@constCast(ctx.user)));
         return self.applyFilter(name, input, args, 0) catch |e| switch (e) {
             error.OutOfMemory => error.OutOfMemory,
@@ -1329,7 +1330,7 @@ pub const Renderer = struct {
         };
     }
 
-    pub fn callTestThunk(ctx: *args_mod.Ctx, name: []const u8, input: Value, args: args_mod.Args) args_mod.Error!bool {
+    pub fn callTestThunk(ctx: *args_mod.Ctx, name: []const u8, input: Value, args: args_mod.Args) Error!bool {
         const self: *Renderer = @ptrCast(@alignCast(@constCast(ctx.user)));
         const fn_ptr = self.lookup.test_fn(self.lookup.ctx, name) orelse return error.BadArgument;
         var sub = self.newCtx();

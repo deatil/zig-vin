@@ -163,7 +163,7 @@ Use `namespace()` to retain state across loop iterations:
 Filter callbacks receive the render context, input value, and arguments, and return a `vin.Value`. Test callbacks return `bool`. Register names before compiling templates:
 
 ```zig
-fn isPrivate(ctx: *vin.Ctx, input: vin.Value, args: vin.Args) vin.ArgsError!bool {
+fn isPrivate(ctx: *vin.Ctx, input: vin.Value, args: vin.Args) vin.Error!bool {
     _ = ctx;
     _ = args;
     return switch (input) {
@@ -176,7 +176,7 @@ try env.addTest("private", isPrivate);
 ```
 
 ```zig
-fn addPrefix(ctx: *vin.Ctx, input: vin.Value, args: vin.Args) vin.ArgsError!vin.Value {
+fn addPrefix(ctx: *vin.Ctx, input: vin.Value, args: vin.Args) vin.Error!vin.Value {
     const prefix = args.get(0, "prefix") orelse vin.Value.empty_string;
     const result = try ctx.arena.print("{s}{s}", .{
         try ctx.toStr(prefix),

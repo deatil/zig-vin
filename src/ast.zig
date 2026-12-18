@@ -240,7 +240,7 @@ pub const CallBlock = struct {
 
 pub const Generic = struct {
     ctx: *anyopaque,
-    render: *const fn (ctx: *anyopaque, render_ctx: *args.Ctx, writer: *args.TemplateWriter) errors.RenderError!void,
+    render: *const fn (ctx: *anyopaque, render_ctx: *args.Ctx, writer: *args.TemplateWriter) errors.Error!void,
     name: []const u8 = "tagname",
     line: usize,
 };

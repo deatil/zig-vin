@@ -42,8 +42,8 @@ pub const Ctx = struct {
     strict: bool,
     diag: *Diagnostic,
     user: *anyopaque,
-    callFilter: *const fn (ctx: *Ctx, name: []const u8, input: Value, args: Args) Error!Value,
-    callTest: *const fn (ctx: *Ctx, name: []const u8, input: Value, args: Args) Error!bool,
+    callFilter: *const fn (ctx: *Ctx, name: []const u8, input: Value, args: Args) errors.Error!Value,
+    callTest: *const fn (ctx: *Ctx, name: []const u8, input: Value, args: Args) errors.Error!bool,
 
     /// `str(v)`, refusing undefined when the policy is strict. This is the one
     /// place the undefined policy reaches the filter library.
@@ -85,12 +85,6 @@ pub const TemplateWriter = struct {
         try self.writeAll(res);
     }
 };
-
-pub const FilterFn = *const fn (ctx: *Ctx, input: Value, args: Args) Error!Value;
-pub const TestFn = *const fn (ctx: *Ctx, input: Value, args: Args) Error!bool;
-pub const GlobalFn = *const fn (ctx: *Ctx, args: Args) Error!Value;
-pub const MethodFn = *const fn (ctx: *Ctx, input: Value, args: Args) Error!Value;
-pub const FunctionFn = *const fn (ctx: *Ctx, args: Args) Error!Value;
 
 /// A float in a position that needs an integer. The reference refuses one
 /// outright here (`range(1e300)` → `TypeError`); this module is deliberately
