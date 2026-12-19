@@ -1446,8 +1446,7 @@ pub const Stream = struct {
                 _ = try self.expect(.comma, line, "expected `,` between arguments");
             if (self.eat(.rparen)) break;
             const t = self.peek() orelse return self.p.failAt(line, "unterminated argument list");
-            // Jinja2's parse_call_args: one `*` (before any `**`), one `**`
-            // (last); keywords may follow `*xs`, positionals may not.
+
             if (t.kind == .mul) {
                 if (star != null or dstar != null) return self.p.failAt(line, bad);
                 self.i += 1;

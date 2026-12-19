@@ -30,28 +30,6 @@ pub const UndefinedPolicy = enum {
     lenient,
 };
 
-pub const Options = struct {
-    /// HTML-escape every rendered value that is not marked safe. Explicit in
-    /// both directions; there is no per-extension guessing.
-    autoescape: bool = false,
-    undefined_policy: UndefinedPolicy = .strict,
-    /// A ceiling on rendered bytes, so a runaway loop fails loudly rather than
-    /// eating the machine.
-    max_output_bytes: usize = 64 << 20,
-    /// How deeply templates may nest through `{% extends %}`, `{% include %}`
-    /// and `{% import %}` combined. A cycle in the inheritance chain is caught
-    /// exactly by its names; this bounds everything else.
-    max_template_depth: usize = 32,
-    /// How deeply macros (and `{% call %}` bodies, and `loop()`) may nest.
-    max_call_depth: usize = 64,
-    /// How many distinct templates one render may load.
-    max_templates: usize = 256,
-    /// Maximum number of iterations for one `{% while %}` tag.
-    max_while_iterations: usize = 1_000_000,
-    /// Set a template name
-    template_name: []const u8 = "<string>",
-};
-
 /// How the renderer reaches the environment's filter/test registries without
 /// this file depending on the environment.
 pub const Lookup = struct {
@@ -88,8 +66,8 @@ pub const Unit = struct {
 };
 
 /// The templates whose blocks resolve together, most derived first.
-const Chain = std.ArrayList(*Unit);
-const empty_chain: Chain = .empty;
+pub const Chain = std.ArrayList(*Unit);
+pub const empty_chain: Chain = .empty;
 
 /// The scope a macro carries with it, allocated in the render arena so it
 /// outlives the statement that created it. `render.zig` owns every cast of
@@ -113,7 +91,7 @@ pub const MacroImpl = struct {
 };
 
 /// The state a `{% for … recursive %}` body needs so `loop()` can re-enter it.
-const RecursiveLoop = struct {
+pub const RecursiveLoop = struct {
     def: ast.For,
     captured: []const *Frame,
     keep_context: bool,
@@ -132,6 +110,28 @@ pub const BlockFrame = struct {
     name: []const u8,
     /// Index into `chain` of the definition currently rendering.
     chain_index: usize,
+};
+
+pub const Options = struct {
+    /// HTML-escape every rendered value that is not marked safe. Explicit in
+    /// both directions; there is no per-extension guessing.
+    autoescape: bool = false,
+    undefined_policy: UndefinedPolicy = .strict,
+    /// A ceiling on rendered bytes, so a runaway loop fails loudly rather than
+    /// eating the machine.
+    max_output_bytes: usize = 64 << 20,
+    /// How deeply templates may nest through `{% extends %}`, `{% include %}`
+    /// and `{% import %}` combined. A cycle in the inheritance chain is caught
+    /// exactly by its names; this bounds everything else.
+    max_template_depth: usize = 32,
+    /// How deeply macros (and `{% call %}` bodies, and `loop()`) may nest.
+    max_call_depth: usize = 64,
+    /// How many distinct templates one render may load.
+    max_templates: usize = 256,
+    /// Maximum number of iterations for one `{% while %}` tag.
+    max_while_iterations: usize = 1_000_000,
+    /// Set a template name
+    template_name: []const u8 = "<string>",
 };
 
 pub fn render(
@@ -549,7 +549,7 @@ pub const Renderer = struct {
     }
 
     /// `levels` definitions up: 1 is `super()`, 2 is `super.super()`.
-    fn doSuperN(self: *Renderer, levels: usize, line: usize) Error!Value {
+    pub fn doSuperN(self: *Renderer, levels: usize, line: usize) Error!Value {
         if (self.block_stack.items.len == 0)
             return self.fail(line, "super() outside a block", .{}, error.BlockError);
         const top = self.block_stack.items[self.block_stack.items.len - 1];
@@ -1370,7 +1370,7 @@ pub const Renderer = struct {
         return err;
     }
 
-    fn superDepth(e: *const Expr) ?usize {
+    pub fn superDepth(e: *const Expr) ?usize {
         return switch (e.*) {
             .name => |n| if (std.mem.eql(u8, n, "super")) 1 else null,
             .getattr => |g| if (std.mem.eql(u8, g.name, "super")) (superDepth(g.obj) orelse return null) + 1 else null,
@@ -1383,7 +1383,6 @@ pub const Renderer = struct {
         for (a.positional) |p| try pos.append(self.arena, try self.eval(p, line));
         if (a.star) |e| {
             const v = try self.eval(e, line);
-            // Jinja2 iterates an undefined value as empty; strict raises.
             const items: []const Value = if (v == .undef and self.opts.undefined_policy != .strict)
                 &.{}
             else
@@ -1564,7 +1563,7 @@ pub const Renderer = struct {
     }
 
     /// Call a macro or a host function value; anything else is not callable.
-    fn callValue(self: *Renderer, callee: Value, args: args_mod.Args, line: usize) Error!Value {
+    pub fn callValue(self: *Renderer, callee: Value, args: args_mod.Args, line: usize) Error!Value {
         switch (callee) {
             .macro => |m| return self.callMacro(m, args, line),
             .loop => |l| return self.recurseLoop(l, args, line),
