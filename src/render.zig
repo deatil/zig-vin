@@ -87,6 +87,10 @@ pub const Unit = struct {
     parsed: ast.Parsed,
 };
 
+/// The templates whose blocks resolve together, most derived first.
+const Chain = std.ArrayList(*Unit);
+const empty_chain: Chain = .empty;
+
 /// The scope a macro carries with it, allocated in the render arena so it
 /// outlives the statement that created it. `render.zig` owns every cast of
 /// `value.MacroRef.impl` to this type.
@@ -97,17 +101,25 @@ pub const MacroImpl = struct {
     /// Whether the render context is still visible. `{% import %}` without
     /// context hides it; a locally defined macro keeps it.
     keep_context: bool,
+    /// The chain of the template the macro is written in: `self` in its body
+    /// is that template's, not the caller's.
+    chain: *const Chain,
     /// A block rendered through `self.name()` — it must not be re-entered as a
     /// chain block, and it has no parameters.
+    block: ?BlockFrame = null,
     block_body: ?[]const Node = null,
     /// Which template defined this macro.
     template_name: []const u8 = "",
 };
 
 /// The state a `{% for … recursive %}` body needs so `loop()` can re-enter it.
-pub const RecursiveLoop = struct {
+const RecursiveLoop = struct {
     def: ast.For,
-    depth: usize,
+    captured: []const *Frame,
+    keep_context: bool,
+    ae: bool,
+    chain: *const Chain,
+    prelude: bool,
 };
 
 /// A macro with no parameters and no body of its own — the shape `self.x()`
@@ -136,6 +148,7 @@ pub fn render(
     var r: Renderer = .{
         .arena = arena,
         .io = io,
+        .ae = opts.autoescape,
         .opts = opts,
         .lookup = lookup,
         .out = &tw,
@@ -157,6 +170,7 @@ pub const TemplateWriter = args_mod.TemplateWriter;
 pub const Renderer = struct {
     arena: Allocator,
     io: Io,
+    ae: bool,
     opts: Options,
     lookup: Lookup,
     out: *TemplateWriter,
@@ -166,13 +180,9 @@ pub const Renderer = struct {
     /// Bound while a `{% filter %}`/`{% set %}` block's chain is evaluated.
     block_input: ?Value = null,
     /// The inheritance chain, most-derived first. Empty until a unit renders.
-    chain: []const *Unit = &.{},
+    chain: *const Chain = &empty_chain,
     /// Which block definitions are currently on the stack, for `super()`.
     block_stack: std.ArrayList(BlockFrame) = .empty,
-    /// The `{% call %}` body available to the macro being rendered.
-    caller: ?Value = null,
-    /// The loop a `{% for … recursive %}` body may re-enter via `loop()`.
-    recursive: ?RecursiveLoop = null,
     /// How many loop scopes are currently active for break/continue.
     loop_depth: usize = 0,
     /// Per-render template cache: a name is loaded and compiled at most once.
@@ -314,31 +324,17 @@ pub const Renderer = struct {
                 try self.assign(s.target, v, 0);
             },
             .set_block => |s| {
-                var aw: Writer.Allocating = .init(self.arena);
-                var sub: TemplateWriter = .{ .inner = &aw.writer, .limit = self.out.limit };
-                const saved = self.out;
-                self.out = &sub;
-                self.renderNodes(s.body) catch |e| {
-                    self.out = saved;
-                    return e;
+                const v = blk: {
+                    // Its text is wanted even where the top level prints nothing.
+                    const saved_prelude = self.prelude;
+                    self.prelude = false;
+                    defer self.prelude = saved_prelude;
+                    break :blk try self.captureBlock(s.body, s.filter);
                 };
-                self.out = saved;
-                var v: Value = .{ .string = .{ .bytes = aw.written(), .safe = self.opts.autoescape } };
-                if (s.filter) |chain| v = try self.evalWithBlockInput(chain, v);
                 try self.assign(s.target, v, 0);
             },
             .filter_block => |fb| {
-                var aw: Writer.Allocating = .init(self.arena);
-                var sub: TemplateWriter = .{ .inner = &aw.writer, .limit = self.out.limit };
-                const saved = self.out;
-                self.out = &sub;
-                self.renderNodes(fb.body) catch |e| {
-                    self.out = saved;
-                    return e;
-                };
-                self.out = saved;
-                const input: Value = .{ .string = .{ .bytes = aw.written(), .safe = self.opts.autoescape } };
-                const v = try self.evalWithBlockInput(fb.filter, input);
+                const v = try self.captureBlock(fb.body, fb.filter);
                 try self.emit(v, 0);
             },
             .with => |wth| {
@@ -352,11 +348,9 @@ pub const Renderer = struct {
             },
             .do => |d| _ = try self.eval(d.expr, d.line),
             .extends => |e| {
-                // Only ever reached inside a prelude pass; `renderUnit` has
-                // already decided the template extends something, and the name
-                // is evaluated HERE so it can depend on a `{% set %}` above it.
                 const name = try self.eval(e.name, e.line);
                 self.pending_parent = try self.templateName(name, e.line);
+                self.prelude = true;
             },
             .block => |b| {
                 if (self.prelude) return;
@@ -380,6 +374,15 @@ pub const Renderer = struct {
             .macro => |m| try self.define(m.def.name, try self.makeMacro(m.def, null)),
             .call_block => |c| try self.renderCallBlock(c),
             .generic => |g| try self.renderGeneric(g),
+            .autoescape => |a| {
+                const enabled = try self.truthy(a.enabled, a.line);
+                const saved = self.ae;
+                self.ae = enabled;
+                defer self.ae = saved;
+                try self.pushFrame();
+                defer self.pop();
+                try self.renderNodes(a.body);
+            },
         }
     }
 
@@ -435,37 +438,41 @@ pub const Renderer = struct {
 
         const saved_chain = self.chain;
         const saved_template = self.current_template;
+        const saved_prelude = self.prelude;
+        const saved_parent = self.pending_parent;
+
+        self.prelude = false;
         defer {
             self.chain = saved_chain;
             self.current_template = saved_template;
+            self.prelude = saved_prelude;
+            self.pending_parent = saved_parent;
         }
 
         if (entry.parsed.extends == null) {
-            const one = try self.arena.alloc(*Unit, 1);
-            one[0] = entry;
+            const one = try self.arena.create(Chain);
+            one.* = .empty;
+            try one.append(self.arena, entry);
             self.chain = one;
             self.current_template = entry;
             return self.renderNodes(entry.parsed.nodes);
         }
 
-        var chain: std.ArrayList(*Unit) = .empty;
+        const chain = try self.arena.create(Chain);
+        chain.* = .empty;
         try chain.append(self.arena, entry);
+        self.chain = chain;
 
         var cur = entry;
         while (cur.parsed.extends != null) {
-            // The prelude runs the child's top-level statements for effect.
-            const was_prelude = self.prelude;
-            self.prelude = true;
+            self.prelude = false;
             self.current_template = cur;
             self.pending_parent = null;
             self.renderNodes(cur.parsed.nodes) catch |err| {
-                self.prelude = was_prelude;
                 return self.failInTemplate(cur.name, err);
             };
-            self.prelude = was_prelude;
 
-            const parent_name = self.pending_parent orelse
-                return self.fail(0, "template extends something that never resolved", .{}, error.TemplateNotFound);
+            const parent_name = self.pending_parent orelse return;
             self.pending_parent = null;
 
             for (chain.items) |seen| if (mem.eql(u8, seen.name, parent_name))
@@ -478,7 +485,7 @@ pub const Renderer = struct {
             cur = parent;
         }
 
-        self.chain = chain.items;
+        self.prelude = false;
         self.current_template = cur;
         self.renderNodes(cur.parsed.nodes) catch |err| {
             return self.failInTemplate(cur.name, err);
@@ -488,8 +495,8 @@ pub const Renderer = struct {
     /// The most derived definition of `name`, as an index into `chain`.
     pub fn resolveBlock(self: *Renderer, name: []const u8, from: usize) ?struct { idx: usize, def: ast.BlockDef } {
         var i = from;
-        while (i < self.chain.len) : (i += 1) {
-            for (self.chain[i].parsed.blocks) |b| {
+        while (i < self.chain.items.len) : (i += 1) {
+            for (self.chain.items[i].parsed.blocks) |b| {
                 if (mem.eql(u8, b.name, name)) return .{ .idx = i, .def = b };
             }
         }
@@ -519,7 +526,7 @@ pub const Renderer = struct {
             try self.pushFrame();
             defer self.pop();
             return self.renderNodes(def.body) catch |err| {
-                return self.failInTemplate(self.chain[idx].name, err);
+                return self.failInTemplate(self.chain.items[idx].name, err);
             };
         }
 
@@ -532,29 +539,38 @@ pub const Renderer = struct {
         defer _ = self.swapFrames(saved);
 
         self.renderNodes(def.body) catch |err| {
-            return self.failInTemplate(self.chain[idx].name, err);
+            return self.failInTemplate(self.chain.items[idx].name, err);
         };
     }
 
     /// `{{ super() }}` — the next definition of the block currently rendering.
     pub fn doSuper(self: *Renderer, line: usize) Error!Value {
+        return self.doSuperN(1, line);
+    }
+
+    /// `levels` definitions up: 1 is `super()`, 2 is `super.super()`.
+    fn doSuperN(self: *Renderer, levels: usize, line: usize) Error!Value {
         if (self.block_stack.items.len == 0)
             return self.fail(line, "super() outside a block", .{}, error.BlockError);
         const top = self.block_stack.items[self.block_stack.items.len - 1];
-        const found = self.resolveBlock(top.name, top.chain_index + 1) orelse
+        var found = self.resolveBlock(top.name, top.chain_index + 1) orelse
             return self.fail(line, "super() in block '{s}' has no parent definition", .{top.name}, error.BlockError);
+        for (1..levels) |_| {
+            found = self.resolveBlock(top.name, found.idx + 1) orelse
+                return self.fail(line, "super.super() in block '{s}' has no definition that far up", .{top.name}, error.BlockError);
+        }
 
-        var aw: Writer.Allocating = .init(self.arena);
+        var aw: std.Io.Writer.Allocating = .init(self.arena);
         var sub: TemplateWriter = .{ .inner = &aw.writer, .limit = self.out.limit, .written = self.out.written };
         const saved = self.out;
         self.out = &sub;
         self.renderBlockDef(top.name, found.idx, found.def, line) catch |e| {
             self.out = saved;
-            return self.fail(line, "super() render block def fail", .{}, e);
+            return e;
         };
         self.out = saved;
         self.out.written = sub.written;
-        return .{ .string = .{ .bytes = aw.written(), .safe = self.opts.autoescape } };
+        return .{ .string = .{ .bytes = aw.written(), .safe = self.ae } };
     }
 
     /// `self` — every block of the current chain as a callable, resolved the
@@ -563,7 +579,7 @@ pub const Renderer = struct {
         if (self.self_ns) |ns| return ns;
         const ns = try self.arena.create(value.Namespace);
         ns.* = .{};
-        for (self.chain) |u| {
+        for (self.chain.items) |u| {
             for (u.parsed.blocks) |b| {
                 if (ns.get(b.name) != null) continue;
                 const found = self.resolveBlock(b.name, 0) orelse continue;
@@ -572,6 +588,8 @@ pub const Renderer = struct {
                     .def = &empty_macro_def,
                     .captured = try self.arena.dupe(*Frame, self.frames.items[0..1]),
                     .keep_context = true,
+                    .chain = self.chain,
+                    .block = .{ .name = b.name, .chain_index = found.idx },
                     .block_body = found.def.body,
                 };
                 try ns.set(self.arena, b.name, .{ .macro = .{ .name = b.name, .impl = impl } });
@@ -643,11 +661,14 @@ pub const Renderer = struct {
     pub fn renderNested(self: *Renderer, unit: *Unit, with_context: bool) Error!void {
         const saved_ctx = self.context;
         const saved_self = self.self_ns;
+        const saved_ae = self.ae;
         defer {
             self.context = saved_ctx;
             self.self_ns = saved_self;
+            self.ae = saved_ae;
         }
         self.self_ns = null;
+        self.ae = self.opts.autoescape;
 
         var frames: std.ArrayList(*Frame) = .empty;
         if (with_context) {
@@ -763,13 +784,16 @@ pub const Renderer = struct {
     ) Error!void {
         const saved_ctx = self.context;
         const saved_self = self.self_ns;
+        const saved_ae = self.ae;
         defer {
             self.context = saved_ctx;
             self.self_ns = saved_self;
+            self.ae = saved_ae;
         }
 
         self.context = .{ .map = .{ .pairs = &.{} } };
         self.self_ns = null;
+        self.ae = self.opts.autoescape;
 
         const child_frame = try self.newFrame();
 
@@ -803,6 +827,7 @@ pub const Renderer = struct {
             // does.
             .captured = try self.arena.dupe(*Frame, self.frames.items),
             .keep_context = !self.in_module,
+            .chain = self.chain,
             .block_body = block_body,
             .template_name = template_name,
         };
@@ -825,22 +850,30 @@ pub const Renderer = struct {
 
         const frames = try self.framesFrom(impl.captured);
         const params_frame = frames.items[frames.items.len - 1];
+        if (impl.block) |b| try self.block_stack.append(self.arena, b);
 
         const saved_ctx = self.context;
-        const saved_caller = self.caller;
-        const saved_recursive = self.recursive;
+        const saved_chain = self.chain;
+        const saved_prelude = self.prelude;
         const saved_self = self.self_ns;
+        const saved_ae = self.ae;
+
+        if (!def.in_autoescape_region) self.ae = self.opts.autoescape;
         if (!impl.keep_context) self.context = .{ .map = .{ .pairs = &.{} } };
-        // A macro body is not inside the caller's loop.
-        self.recursive = null;
+        self.chain = impl.chain;
+        self.prelude = false;
         self.self_ns = null;
+
         const saved_frames = self.swapFrames(frames);
+
         defer {
             _ = self.swapFrames(saved_frames);
+            if (impl.block != null) _ = self.block_stack.pop();
             self.context = saved_ctx;
-            self.caller = saved_caller;
-            self.recursive = saved_recursive;
+            self.chain = saved_chain;
+            self.prelude = saved_prelude;
             self.self_ns = saved_self;
+            self.ae = saved_ae;
         }
 
         if (impl.block_body == null) try self.bindMacroArgs(def, params_frame, args, ref.name, line);
@@ -856,7 +889,7 @@ pub const Renderer = struct {
         self.out.written = sink.written;
         result catch |err| return self.failInTemplate(impl.template_name, err);
 
-        return .{ .string = .{ .bytes = aw.written(), .safe = self.opts.autoescape } };
+        return .{ .string = .{ .bytes = aw.written(), .safe = saved_ae } };
     }
 
     pub fn bindMacroArgs(
@@ -915,6 +948,23 @@ pub const Renderer = struct {
         defer self.pending_caller = saved;
         const v = try self.eval(c.call, c.line);
         try self.emit(v, c.line);
+    }
+
+    /// The text of `body` as a value, passed through `filter`. The body has a
+    /// scope of its own, which the filter's arguments still see.
+    pub fn captureBlock(self: *Renderer, body: []const Node, filter: ?*const Expr) Error!Value {
+        try self.pushFrame();
+        defer self.pop();
+        
+        var aw: std.Io.Writer.Allocating = .init(self.arena);
+        var sub: TemplateWriter = .{ .inner = &aw.writer, .limit = self.out.limit };
+        const saved = self.out;
+        self.out = &sub;
+        const result = self.renderNodes(body);
+        self.out = saved;
+        try result;
+        const text: Value = .{ .string = .{ .bytes = aw.written(), .safe = self.ae } };
+        return if (filter) |f| self.evalWithBlockInput(f, text) else text;
     }
 
     pub fn evalWithBlockInput(self: *Renderer, chain: *const Expr, input: Value) Error!Value {
@@ -1010,11 +1060,21 @@ pub const Renderer = struct {
     pub fn runLoop(self: *Renderer, f: ast.For, items: []const Value, depth: usize) Error!void {
         const loop = try self.arena.create(value.Loop);
         loop.* = .{ .items = items, .depth0 = depth };
-        try self.define("loop", .{ .loop = loop });
 
-        const saved_recursive = self.recursive;
-        defer self.recursive = saved_recursive;
-        self.recursive = if (f.recursive) .{ .def = f, .depth = depth } else null;
+        if (f.recursive) {
+            const rec = try self.arena.create(RecursiveLoop);
+            rec.* = .{
+                .def = f,
+                .captured = try self.arena.dupe(*Frame, self.frames.items),
+                .keep_context = !self.in_module,
+                .ae = self.ae,
+                .chain = self.chain,
+                .prelude = self.prelude,
+            };
+            loop.rec = rec;
+        }
+
+        try self.define("loop", .{ .loop = loop });
 
         const saved_loop_depth = self.loop_depth;
         self.loop_depth += 1;
@@ -1032,9 +1092,9 @@ pub const Renderer = struct {
     }
 
     /// `{{ loop(children) }}` inside a `{% for … recursive %}` body.
-    pub fn recurseLoop(self: *Renderer, args: args_mod.Args, line: usize) Error!Value {
-        const rec = self.recursive orelse
-            return self.fail(line, "loop() is only callable inside a `{{% for … recursive %}}` body", .{}, error.NotCallable);
+    pub fn recurseLoop(self: *Renderer, l: *value.Loop, args: args_mod.Args, line: usize) Error!Value {
+        const rec_def: *const RecursiveLoop = @ptrCast(@alignCast(l.rec orelse
+            return self.fail(line, "loop() is only callable inside a `{{% for … recursive %}}` body", .{}, error.NotCallable)));
         if (args.pos.len != 1) return self.fail(line, "loop() takes exactly one sequence", .{}, error.BadCall);
         if (self.call_depth >= self.opts.max_call_depth)
             return self.fail(line, "recursive loop deeper than {d}", .{self.opts.max_call_depth}, error.TooDeep);
@@ -1043,22 +1103,41 @@ pub const Renderer = struct {
 
         const items = try value.iterate(self.arena, args.pos[0]);
 
+        const frames = try self.framesFrom(rec_def.captured);
+        const saved_ctx = self.context;
+        const saved_ae = self.ae;
+        const saved_self = self.self_ns;
+        const saved_chain = self.chain;
+        const saved_prelude = self.prelude;
+        if (!rec_def.keep_context) self.context = .{ .map = .{ .pairs = &.{} } };
+        self.ae = rec_def.ae;
+        self.chain = rec_def.chain;
+        self.prelude = rec_def.prelude;
+        self.self_ns = null;
+        const saved_frames = self.swapFrames(frames);
+        defer {
+            _ = self.swapFrames(saved_frames);
+            self.context = saved_ctx;
+            self.ae = saved_ae;
+            self.self_ns = saved_self;
+            self.chain = saved_chain;
+            self.prelude = saved_prelude;
+        }
+
         var aw: Writer.Allocating = .init(self.arena);
         var sink: TemplateWriter = .{ .inner = &aw.writer, .limit = self.out.limit, .written = self.out.written };
         const saved_out = self.out;
         self.out = &sink;
 
-        try self.pushFrame();
         const result = if (items.len == 0)
-            self.renderNodes(rec.def.empty)
+            self.renderNodes(rec_def.def.empty)
         else
-            self.runLoop(rec.def, items, rec.depth + 1);
-        self.pop();
+            self.runLoop(rec_def.def, items, l.depth0 + 1);
 
         self.out = saved_out;
         self.out.written = sink.written;
         try result;
-        return .{ .string = .{ .bytes = aw.written(), .safe = self.opts.autoescape } };
+        return .{ .string = .{ .bytes = aw.written(), .safe = self.ae } };
     }
 
     pub fn bindTarget(self: *Renderer, t: ast.Target, item: Value) Error!void {
@@ -1136,7 +1215,7 @@ pub const Renderer = struct {
             return;
         }
 
-        if (!self.opts.autoescape or (v == .string and v.string.safe)) {
+        if (!self.ae or (v == .string and v.string.safe)) {
             // A plain string needs no formatting at all — write it straight
             // through, the same short-circuit `value.strAlloc` already takes,
             // instead of copying it into a throwaway arena buffer first.
@@ -1198,7 +1277,7 @@ pub const Renderer = struct {
             .binop => |b| {
                 const lhs = try self.eval(b.lhs, line);
                 const rhs = try self.eval(b.rhs, line);
-                if (b.op == .concat) return value.concat(self.arena, &.{ lhs, rhs }, self.opts.autoescape);
+                if (b.op == .concat) return value.concat(self.arena, &.{ lhs, rhs }, self.ae);
                 return value.binary(self.arena, b.op, lhs, rhs) catch |err| return self.opError(line, err);
             },
             .neg => |inner| {
@@ -1262,8 +1341,25 @@ pub const Renderer = struct {
             },
             .call => |c| return self.evalCall(c),
             .method => |m| {
+                // `super.super()`: the receiver chain is `super` itself.
+                if (m.args.positional.len == 0 and 
+                    m.args.keyword.len == 0 and 
+                    m.args.star == null and 
+                    m.args.dstar == null and 
+                    std.mem.eql(u8, m.name, "super") and
+                    self.block_stack.items.len != 0
+                ) {
+                    if (superDepth(m.obj)) |d| return self.doSuperN(d + 1, m.line);
+                }
+
+                const pending = self.pending_caller;
+                self.pending_caller = null;
+
                 const obj = try self.eval(m.obj, m.line);
                 const args = try self.evalArgs(m.args, m.line);
+
+                self.pending_caller = pending;
+
                 return self.callMethod(obj, m.name, args, m.line);
             },
         }
@@ -1274,12 +1370,43 @@ pub const Renderer = struct {
         return err;
     }
 
+    fn superDepth(e: *const Expr) ?usize {
+        return switch (e.*) {
+            .name => |n| if (std.mem.eql(u8, n, "super")) 1 else null,
+            .getattr => |g| if (std.mem.eql(u8, g.name, "super")) (superDepth(g.obj) orelse return null) + 1 else null,
+            else => null,
+        };
+    }
+
     pub fn evalArgs(self: *Renderer, a: ast.Args, line: usize) Error!args_mod.Args {
-        const pos = try self.arena.alloc(Value, a.positional.len);
-        for (a.positional, 0..) |p, i| pos[i] = try self.eval(p, line);
-        const kw = try self.arena.alloc(args_mod.Kwarg, a.keyword.len);
-        for (a.keyword, 0..) |k, i| kw[i] = .{ .name = k.name, .value = try self.eval(k.value, line) };
-        return .{ .pos = pos, .kw = kw };
+        var pos: std.ArrayList(Value) = .empty;
+        for (a.positional) |p| try pos.append(self.arena, try self.eval(p, line));
+        if (a.star) |e| {
+            const v = try self.eval(e, line);
+            // Jinja2 iterates an undefined value as empty; strict raises.
+            const items: []const Value = if (v == .undef and self.opts.undefined_policy != .strict)
+                &.{}
+            else
+                value.iterate(self.arena, v) catch |err| switch (err) {
+                    error.OutOfMemory => return err,
+                    else => return self.fail(line, "value after * must be an iterable", .{}, error.BadCall),
+                };
+            try pos.appendSlice(self.arena, items);
+        }
+        var kw: std.ArrayList(args_mod.Kwarg) = .empty;
+        for (a.keyword) |k| try kw.append(self.arena, .{ .name = k.name, .value = try self.eval(k.value, line) });
+        if (a.dstar) |e| {
+            const v = try self.eval(e, line);
+            if (v != .map) return self.fail(line, "argument after ** must be a mapping", .{}, error.BadCall);
+            for (v.map.pairs) |p| {
+                if (p.key != .string) return self.fail(line, "keywords must be strings", .{}, error.BadCall);
+                const name = p.key.string.bytes;
+                for (kw.items) |k| if (std.mem.eql(u8, k.name, name))
+                    return self.fail(line, "got multiple values for keyword argument '{s}'", .{name}, error.BadCall);
+                try kw.append(self.arena, .{ .name = name, .value = p.value });
+            }
+        }
+        return .{ .pos = pos.items, .kw = kw.items };
     }
 
     // Execute node to writer
@@ -1304,7 +1431,7 @@ pub const Renderer = struct {
         return .{
             .arena = self.arena,
             .io = self.io,
-            .autoescape = self.opts.autoescape,
+            .autoescape = self.ae,
             .diag = self.diag,
             .strict = self.opts.undefined_policy == .strict,
             .user = self,
@@ -1377,9 +1504,13 @@ pub const Renderer = struct {
     }
 
     pub fn evalCall(self: *Renderer, c: anytype) Error!Value {
+        const pending = self.pending_caller;
+        self.pending_caller = null;
+
         if (c.callee.* == .name) {
             const name = c.callee.name;
             const args = try self.evalArgs(c.args, c.line);
+            self.pending_caller = pending;
 
             if (self.lookup.global(self.lookup.ctx, name)) |fn_ptr| {
                 var ctx = self.newCtx();
@@ -1419,13 +1550,26 @@ pub const Renderer = struct {
                 };
             }
 
-            if (mem.eql(u8, name, "loop")) return self.recurseLoop(args, c.line);
+            if (mem.eql(u8, name, "loop")) return self.recurseLoop(bound.loop, args, c.line);
             if (mem.eql(u8, name, "range")) return self.globalRange(args, c.line);
 
             return self.fail(c.line, "'{s}' is not callable", .{name}, error.NotCallable);
         }
 
-        return self.fail(c.line, "only the built-in globals are callable in this module", .{}, error.NotCallable);
+        // Any other callee expression: `fns[0](1)`, `m['f'](1)`, `(f)(1)`.
+        const callee = try self.eval(c.callee, c.line);
+        const args = try self.evalArgs(c.args, c.line);
+        self.pending_caller = pending;
+        return self.callValue(callee, args, c.line);
+    }
+
+    /// Call a macro or a host function value; anything else is not callable.
+    fn callValue(self: *Renderer, callee: Value, args: args_mod.Args, line: usize) Error!Value {
+        switch (callee) {
+            .macro => |m| return self.callMacro(m, args, line),
+            .loop => |l| return self.recurseLoop(l, args, line),
+            else => return self.fail(line, "'{s}' object is not callable", .{callee.typeName()}, error.NotCallable),
+        }
     }
 
     pub fn doBlock(self: *Renderer, args: args_mod.Args, line: usize) Error!Value {
@@ -1463,7 +1607,7 @@ pub const Renderer = struct {
         try result;
         return .{ .string = .{
             .bytes = aw.written(),
-            .safe = self.opts.autoescape,
+            .safe = self.ae,
         } };
     }
 

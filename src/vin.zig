@@ -643,5 +643,6 @@ test {
     _ = @import("reference_test.zig");
     _ = @import("loader.zig");
     _ = @import("loader_test.zig");
+    _ = @import("mutation_test.zig");
     _ = @import("vin_test.zig");
 }

@@ -356,6 +356,18 @@ The target macro must use `caller()` to receive the call block.
 
 ## Extension Tags
 
+### `autoescape`
+
+Overrides HTML escaping for the contents of a block:
+
+```jinja
+{% autoescape false %}{{ user_input }}{% endautoescape %}
+{% autoescape true %}{{ user_input }}{% endautoescape %}
+```
+
+The state is restored after the block. `on` and `off` are also accepted as
+aliases for `true` and `false`.
+
 ### `ifchanged`
 
 Renders a body only when its expression value differs from the previous iteration:

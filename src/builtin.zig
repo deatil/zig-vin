@@ -15,6 +15,7 @@ const consts = @import("consts.zig");
 
 const pprint = @import("pprint.zig");
 const fformat = @import("fformat.zig");
+const urlize = @import("urlize.zig");
 
 const Error = errors.Error;
 const Ctx = args_mod.Ctx;
@@ -112,7 +113,7 @@ fn replaceCore(ctx: *Ctx, s: []const u8, old: []const u8, new: []const u8, count
     const limit: usize = if (count_v == null or count_v.? == .none)
         std.math.maxInt(usize)
     else blk: {
-        const c = try args_mod.intArg(count_v.?, 0);
+        const c = try args_mod.integerArg(count_v.?, 0);
         break :blk if (c < 0) std.math.maxInt(usize) else @intCast(c);
     };
 
@@ -162,7 +163,7 @@ fn fIndent(ctx: *Ctx, input: Value, args: Args) Error!Value {
     const indention: []const u8 = switch (width_v) {
         .string => |x| x.bytes,
         else => blk: {
-            const w = try args_mod.intArg(width_v, 4);
+            const w = try args_mod.integerArg(width_v, 4);
             const n: usize = if (w < 0) 0 else @intCast(w);
             if (n > value.max_alloc) return error.OutOfRange;
             const buf = try ctx.arena.alloc(u8, n);
@@ -190,7 +191,7 @@ fn fIndent(ctx: *Ctx, input: Value, args: Args) Error!Value {
 fn fCenter(ctx: *Ctx, input: Value, args: Args) Error!Value {
     const s = try ctx.toStr(input);
 
-    const width_i = try args_mod.intArg(args.get(0, "width") orelse Value{ .integer = 80 }, 80);
+    const width_i = try args_mod.integerArg(args.get(0, "width") orelse Value{ .integer = 80 }, 80);
     const width: usize = if (width_i < 0) 0 else @intCast(width_i);
     const len = std.unicode.utf8CountCodepoints(s) catch s.len;
 
@@ -209,11 +210,11 @@ fn fCenter(ctx: *Ctx, input: Value, args: Args) Error!Value {
 
 fn fTruncate(ctx: *Ctx, input: Value, args: Args) Error!Value {
     const s = try ctx.toStr(input);
-    const length_i = try args_mod.intArg(args.get(0, "length") orelse Value{ .integer = 255 }, 255);
+    const length_i = try args_mod.integerArg(args.get(0, "length") orelse Value{ .integer = 255 }, 255);
     const killwords = args_mod.boolArg(args, 1, "killwords", false);
     const end_v = args.get(2, "end") orelse Value.fromString("...");
     const end_raw = try ctx.toStr(end_v);
-    const leeway_i = try args_mod.intArg(args.get(3, "leeway") orelse Value{ .integer = 5 }, 5);
+    const leeway_i = try args_mod.integerArg(args.get(3, "leeway") orelse Value{ .integer = 5 }, 5);
 
     if (length_i < 0 or leeway_i < 0) return error.BadArgument;
     const length: usize = @intCast(length_i);
@@ -473,7 +474,7 @@ fn fAbs(ctx: *Ctx, input: Value, args: Args) Error!Value {
 fn fInt(ctx: *Ctx, input: Value, args: Args) Error!Value {
     const dflt = args.get(0, "default") orelse Value{ .integer = 0 };
 
-    const base_i = try args_mod.intArg(args.get(1, "base") orelse Value{ .integer = 10 }, 10);
+    const base_i = try args_mod.integerArg(args.get(1, "base") orelse Value{ .integer = 10 }, 10);
     const base: ?u8 = if (base_i == 0 or (base_i >= 2 and base_i <= 36)) @intCast(base_i) else null;
     _ = ctx;
     return switch (input) {
@@ -517,7 +518,7 @@ fn fFloat(ctx: *Ctx, input: Value, args: Args) Error!Value {
 fn fRound(ctx: *Ctx, input: Value, args: Args) Error!Value {
     _ = ctx;
 
-    const precision: i32 = @intCast(std.math.clamp(try args_mod.intArg(args.get(0, "precision") orelse Value{ .integer = 0 }, 0), -400, 400));
+    const precision: i32 = @intCast(std.math.clamp(try args_mod.integerArg(args.get(0, "precision") orelse Value{ .integer = 0 }, 0), -400, 400));
     const method_v = args.get(1, "method");
     const method: []const u8 = if (method_v) |m| switch (m) {
         .string => |s| s.bytes,
@@ -766,7 +767,7 @@ fn fJoin(ctx: *Ctx, input: Value, args: Args) Error!Value {
 
 fn fBatch(ctx: *Ctx, input: Value, args: Args) Error!Value {
     const items = try args_mod.seq(ctx, input);
-    const n_i = try args_mod.intArg(args.get(0, "linecount") orelse return error.BadArgument, 1);
+    const n_i = try args_mod.integerArg(args.get(0, "linecount") orelse return error.BadArgument, 1);
     if (n_i == 0) return error.BadArgument;
 
     if (n_i < 0) {
@@ -795,7 +796,7 @@ fn fBatch(ctx: *Ctx, input: Value, args: Args) Error!Value {
 
 fn fSlice(ctx: *Ctx, input: Value, args: Args) Error!Value {
     const items = try args_mod.seq(ctx, input);
-    const n_i = try args_mod.intArg(args.get(0, "slices") orelse return error.BadArgument, 1);
+    const n_i = try args_mod.integerArg(args.get(0, "slices") orelse return error.BadArgument, 1);
     if (n_i == 0) return error.BadArgument;
 
     if (n_i < 0) return .{ .list = &.{} };
@@ -1042,7 +1043,7 @@ fn fTojson(ctx: *Ctx, input: Value, args: Args) Error!Value {
     const indent: ?usize = if (indent_v == null or indent_v.? == .none)
         null
     else blk: {
-        const n = try args_mod.intArg(indent_v.?, 0);
+        const n = try args_mod.integerArg(indent_v.?, 0);
         if (n > value.max_alloc) return error.OutOfRange;
         break :blk if (n < 0) 0 else @as(usize, @intCast(n));
     };
@@ -1600,7 +1601,7 @@ fn fPprint(ctx: *Ctx, input: Value, args: Args) Error!Value {
 }
 
 fn fNumberFormat(ctx: *Ctx, input: Value, args: Args) Error!Value {
-    const precision_i = try args_mod.intArg(
+    const precision_i = try args_mod.integerArg(
         args.get(0, "decimal_places") orelse Value{ .integer = 0 },
         0,
     );
@@ -1696,6 +1697,77 @@ fn fNumberFormat(ctx: *Ctx, input: Value, args: Args) Error!Value {
     return Value.fromString(out.items);
 }
 
+fn fUrlize(ctx: *Ctx, input: Value, args: Args) Error!Value {
+    const text = switch (input) {
+        .undef => if (ctx.strict) return error.UndefinedValue else "",
+        else => try ctx.toStr(input),
+    };
+
+    const limit: ?usize = blk: {
+        const v = args.get(0, "trim_url_limit") orelse break :blk null;
+        if (v == .none) break :blk null;
+        const n = try args_mod.integerArg(v, 0);
+        if (n < 0) return error.BadArgument;
+        break :blk @intCast(n);
+    };
+
+    const nofollow = args_mod.boolArg(args, 1, "nofollow", false);
+    const target: []const u8 = blk: {
+        const v = args.get(2, "target") orelse break :blk "";
+        if (v == .none) break :blk "";
+        break :blk try ctx.toStr(v);
+    };
+
+    var parts: std.ArrayList([]const u8) = .empty;
+    if (args.get(3, "rel")) |v| if (v != .none) {
+        var it = std.mem.tokenizeAny(u8, try ctx.toStr(v), " \t\r\n\x0b\x0c");
+        while (it.next()) |w| try parts.append(ctx.arena, w);
+    };
+
+    if (nofollow) try parts.append(ctx.arena, "nofollow");
+    try parts.append(ctx.arena, "noopener");
+    std.mem.sort([]const u8, parts.items, {}, struct {
+        fn lt(_: void, a: []const u8, b: []const u8) bool {
+            return std.mem.lessThan(u8, a, b);
+        }
+    }.lt);
+
+    var rel: std.ArrayList(u8) = .empty;
+    for (parts.items, 0..) |w, i| {
+        if (i > 0 and std.mem.eql(u8, w, parts.items[i - 1])) continue;
+        if (rel.items.len != 0) try rel.append(ctx.arena, ' ');
+        try rel.appendSlice(ctx.arena, w);
+    }
+
+    var schemes: std.ArrayList([]const u8) = .empty;
+    if (args.get(4, "extra_schemes")) |v| if (v != .none) {
+        for (try args_mod.seq(ctx, v)) |sv| {
+            const sch = try ctx.toStr(sv);
+            var k: usize = 0;
+            while (k < sch.len and (std.ascii.isAlphanumeric(sch[k]) or sch[k] == '_' or sch[k] >= 0x80 or sch[k] == '.' or sch[k] == '+' or sch[k] == '-')) k += 1;
+            const rest = sch[k..];
+            const ok = k >= 2 and rest.len >= 1 and rest[0] == ':' and rest.len <= 3 and
+                std.mem.count(u8, rest[1..], "/") == rest.len - 1;
+            if (!ok) return error.BadArgument;
+            try schemes.append(ctx.arena, sch);
+        }
+    };
+
+    const escaped: []const u8 = if (input == .string and input.string.safe) text else try value.escapeAlloc(ctx.arena, text);
+
+    const default_for_scheme = try args_mod.strArg(ctx, args, 5, "default_for_scheme", "http");
+
+    const out = try urlize.urlize(ctx.arena, escaped, .{
+        .trim_url_limit = limit,
+        .rel = rel.items,
+        .target = target,
+        .default_for_scheme = default_for_scheme,
+        .extra_schemes = schemes.items,
+    });
+
+    return .{ .string = .{ .bytes = out, .safe = ctx.autoescape } };
+}
+
 pub const builtin_filters = [_]FilterEntry{
     .{ .name = "abs", .func = fAbs },
     .{ .name = "batch", .func = fBatch },
@@ -1762,6 +1834,7 @@ pub const builtin_filters = [_]FilterEntry{
     .{ .name = "view_format", .func = fViewformat },
     .{ .name = "pprint", .func = fPprint },
     .{ .name = "number_format", .func = fNumberFormat },
+    .{ .name = "urlize", .func = fUrlize },
 };
 
 // tests
@@ -1896,33 +1969,27 @@ fn tIn(ctx: *Ctx, input: Value, args: Args) Error!bool {
 }
 
 pub const builtin_tests = [_]TestEntry{
-    .{ .name = "==", .func = cmpTest(.eq) },
-    .{ .name = "!=", .func = cmpTest(.ne) },
-    .{ .name = ">", .func = cmpTest(.gt) },
-    .{ .name = ">=", .func = cmpTest(.ge) },
-    .{ .name = "<", .func = cmpTest(.lt) },
-    .{ .name = "<=", .func = cmpTest(.le) },
     .{ .name = "boolean", .func = tBoolean },
     .{ .name = "defined", .func = tDefined },
     .{ .name = "divisibleby", .func = tDivisibleby },
-    .{ .name = "eq", .func = cmpTest(.eq) },
+    .{ .name = "eq", .func = cmpTest(.eq) }, // == 
     .{ .name = "equalto", .func = cmpTest(.eq) },
     .{ .name = "escaped", .func = tEscaped },
     .{ .name = "even", .func = tEven },
     .{ .name = "false", .func = tFalse },
     .{ .name = "float", .func = tFloatTest },
-    .{ .name = "ge", .func = cmpTest(.ge) },
-    .{ .name = "greaterthan", .func = cmpTest(.gt) },
+    .{ .name = "ge", .func = cmpTest(.ge) }, // >=
+    .{ .name = "greaterthan", .func = cmpTest(.gt) }, // >
     .{ .name = "gt", .func = cmpTest(.gt) },
     .{ .name = "in", .func = tIn },
     .{ .name = "integer", .func = tInteger },
     .{ .name = "iterable", .func = tIterable },
-    .{ .name = "le", .func = cmpTest(.le) },
-    .{ .name = "lessthan", .func = cmpTest(.lt) },
+    .{ .name = "le", .func = cmpTest(.le) }, // <=
+    .{ .name = "lessthan", .func = cmpTest(.lt) }, // <
     .{ .name = "lower", .func = tLowerTest },
     .{ .name = "lt", .func = cmpTest(.lt) },
     .{ .name = "mapping", .func = tMapping },
-    .{ .name = "ne", .func = cmpTest(.ne) },
+    .{ .name = "ne", .func = cmpTest(.ne) }, // !=
     .{ .name = "none", .func = tNone },
     .{ .name = "number", .func = tNumber },
     .{ .name = "odd", .func = tOdd },

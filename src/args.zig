@@ -103,7 +103,7 @@ pub fn intFromFloatChecked(f: f64) Error!i64 {
     return @intFromFloat(t);
 }
 
-pub fn intArg(v: Value, dflt: i64) Error!i64 {
+pub fn integerArg(v: Value, dflt: i64) Error!i64 {
     return switch (v) {
         .integer => |i| i,
         .boolean => |b| @intFromBool(b),
@@ -112,6 +112,34 @@ pub fn intArg(v: Value, dflt: i64) Error!i64 {
         .none => dflt,
         else => error.BadArgument,
     };
+}
+
+pub fn intArg(args: Args, i: usize, name: []const u8, dflt: i64) Error!i64 {
+    const v = args.get(i, name) orelse return dflt;
+    return switch (v) {
+        .integer => |int| int,
+        .boolean => |b| @intFromBool(b),
+        .float => |f| intFromFloatChecked(f),
+        .undef => error.UndefinedValue,
+        .none => dflt,
+        else => error.BadArgument,
+    };
+}
+
+pub fn floatArg(args: Args, i: usize, name: []const u8, dflt: f64) Error!f64 {
+    const v = args.get(i, name) orelse return dflt;
+    const v2: f64 = switch (v) {
+        .integer => |int| @floatFromInt(int),
+        .boolean => |b| if (b) 1.0 else 0.0,
+        .float => |f| f,
+        .undef => return error.UndefinedValue,
+        .none => dflt,
+        else => return error.BadArgument,
+    };
+
+    if (!std.math.isFinite(v2)) return error.BadArgument;
+
+    return v2;
 }
 
 pub fn boolArg(args: Args, i: usize, name: []const u8, dflt: bool) bool {

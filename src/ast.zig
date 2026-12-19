@@ -16,6 +16,8 @@ pub const Kwarg = struct {
 pub const Args = struct {
     positional: []const *const Expr = &.{},
     keyword: []const Kwarg = &.{},
+    star: ?*const Expr = null,
+    dstar: ?*const Expr = null,
 };
 
 pub const DictEntry = struct {
@@ -164,6 +166,7 @@ pub const MacroDef = struct {
     catch_varargs: bool = false,
     catch_kwargs: bool = false,
     uses_caller: bool = false,
+    in_autoescape_region: bool = false,
     line: usize = 0,
 };
 
@@ -245,6 +248,12 @@ pub const Generic = struct {
     line: usize,
 };
 
+pub const Autoescape = struct {
+    enabled: *const Expr,
+    body: []const Node,
+    line: usize,
+};
+
 pub const Node = union(enum) {
     text: []const u8,
     output: struct { expr: *const Expr, line: usize },
@@ -275,6 +284,7 @@ pub const Node = union(enum) {
     call_block: CallBlock,
     /// A generic catch-all node for extensions or tooling.
     generic: Generic,
+    autoescape: Autoescape,
 };
 
 pub const Parsed = struct {

@@ -98,6 +98,7 @@ pub const Parser = struct {
     blocks: std.ArrayList(ast.BlockDef) = .empty,
     /// The first top-level `{% extends %}`.
     extends: ?*const Expr = null,
+    autoescape_depth: usize = 0,
 
     pub fn fail(self: *Parser, line: usize, comptime fmt: []const u8, args: anytype) Error {
         self.diag.set(line, fmt, args);
@@ -212,6 +213,7 @@ pub const Parser = struct {
         if (mem.eql(u8, kw.text, "set")) return self.parseSet(rest, line, out);
         if (mem.eql(u8, kw.text, "filter")) return self.parseFilterBlock(rest, line, out);
         if (mem.eql(u8, kw.text, "with")) return self.parseWith(rest, line, out);
+        if (mem.eql(u8, kw.text, "autoescape")) return self.parseAutoescape(rest, line, out);
         if (mem.eql(u8, kw.text, "extends")) return self.parseExtends(rest, line, out);
         if (mem.eql(u8, kw.text, "block")) return self.parseBlock(rest, line, out);
         if (mem.eql(u8, kw.text, "include")) return self.parseInclude(rest, line, out);
@@ -779,6 +781,7 @@ pub const Parser = struct {
             .catch_varargs = mentionsName(body.nodes, "varargs"),
             .catch_kwargs = mentionsName(body.nodes, "kwargs"),
             .uses_caller = mentionsName(body.nodes, "caller"),
+            .in_autoescape_region = self.autoescape_depth != 0,
             .line = line,
         };
         try out.append(self.arena, .{ .macro = .{ .def = def, .line = line } });
@@ -805,6 +808,46 @@ pub const Parser = struct {
             },
             .line = line,
         } });
+    }
+
+    pub fn parseAutoescape(
+        self: *Parser,
+        rest: []const Token,
+        line: usize,
+        out: *std.ArrayList(Node),
+    ) Error!void {
+        var ts: Stream = .{ .toks = rest, .p = self };
+
+        const enabled = if (ts.peek()) |t| blk: {
+            if (t.kind == .name and mem.eql(u8, t.text, "on")) {
+                _ = ts.next();
+                break :blk try self.dupe(.{ .literal = .{ .boolean = true } });
+            }
+            if (t.kind == .name and mem.eql(u8, t.text, "off")) {
+                _ = ts.next();
+                break :blk try self.dupe(.{ .literal = .{ .boolean = false } });
+            }
+            break :blk try ts.parseExpression(line, true);
+        } else {
+            return self.failAt(line, "autoescape-tag requires true or false");
+        };
+
+        try ts.expectEnd(line);
+
+        self.autoescape_depth += 1;
+        defer self.autoescape_depth -= 1;
+
+        const body = try self.parseBody(&.{"endautoescape"});
+        if (body.end_toks.len != 0)
+            return self.failAt(body.end_line, "endautoescape-tag takes no arguments");
+
+        try out.append(self.arena, .{
+            .autoescape = .{
+                .enabled = enabled,
+                .body = body.nodes,
+                .line = line,
+            },
+        });
     }
 };
 
@@ -839,6 +882,7 @@ pub fn nodeMentions(n: Node, name: []const u8) bool {
             for (w.assignments) |a| if (exprMentions(a.expr, name)) break :blk true;
             break :blk mentionsName(w.body, name);
         },
+        .autoescape => |a| exprMentions(a.enabled, name) or mentionsName(a.body, name),
         .extends => |e| exprMentions(e.name, name),
         .include => |i| exprMentions(i.names, name),
         .includes => |i| blk: {
@@ -859,6 +903,8 @@ pub fn nodeMentions(n: Node, name: []const u8) bool {
 pub fn argsMention(a: ast.Args, name: []const u8) bool {
     for (a.positional) |p| if (exprMentions(p, name)) return true;
     for (a.keyword) |k| if (exprMentions(k.value, name)) return true;
+    if (a.star) |e| if (exprMentions(e, name)) return true;
+    if (a.dstar) |e| if (exprMentions(e, name)) return true;
     return false;
 }
 
@@ -1392,24 +1438,39 @@ pub const Stream = struct {
         defer self.unnest();
         var positional: std.ArrayList(*const Expr) = .empty;
         var keyword: std.ArrayList(ast.Kwarg) = .empty;
+        var star: ?*const Expr = null;
+        var dstar: ?*const Expr = null;
+        const bad = "invalid syntax for function call expression";
         while (!self.eat(.rparen)) {
-            if (positional.items.len + keyword.items.len != 0)
+            if (positional.items.len + keyword.items.len != 0 or star != null or dstar != null)
                 _ = try self.expect(.comma, line, "expected `,` between arguments");
             if (self.eat(.rparen)) break;
-            if (self.peek() != null and (self.peek().?.kind == .mul or self.peek().?.kind == .pow))
-                return self.p.failAt(line, "`*args`/`**kwargs` are not implemented");
             const t = self.peek() orelse return self.p.failAt(line, "unterminated argument list");
-            if (t.kind == .name and self.peekAt(1) != null and self.peekAt(1).?.kind == .assign) {
+            // Jinja2's parse_call_args: one `*` (before any `**`), one `**`
+            // (last); keywords may follow `*xs`, positionals may not.
+            if (t.kind == .mul) {
+                if (star != null or dstar != null) return self.p.failAt(line, bad);
+                self.i += 1;
+                star = try self.parseExpression(line, true);
+            } else if (t.kind == .pow) {
+                if (dstar != null) return self.p.failAt(line, bad);
+                self.i += 1;
+                dstar = try self.parseExpression(line, true);
+            } else if (t.kind == .name and self.peekAt(1) != null and self.peekAt(1).?.kind == .assign) {
+                if (dstar != null) return self.p.failAt(line, bad);
+                for (keyword.items) |k|
+                    if (std.mem.eql(u8, k.name, t.text)) return self.p.failAt(line, "keyword argument repeated");
                 self.i += 2;
                 const v = try self.parseExpression(line, true);
                 try keyword.append(self.p.arena, .{ .name = t.text, .value = v });
             } else {
                 if (keyword.items.len != 0)
                     return self.p.failAt(line, "positional argument after a keyword argument");
+                if (star != null or dstar != null) return self.p.failAt(line, bad);
                 try positional.append(self.p.arena, try self.parseExpression(line, true));
             }
         }
-        return .{ .positional = positional.items, .keyword = keyword.items };
+        return .{ .positional = positional.items, .keyword = keyword.items, .star = star, .dstar = dstar };
     }
 
     /// `| filter` and `is test`, the tightest-binding postfix layer.

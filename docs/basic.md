@@ -14,9 +14,7 @@ Template composition needs a `Loader` (`Environment.initWithLoader`):
 `with`/`without context` and candidate lists; `{% import %}` and
 `{% from … import … as … %}`; `{% macro %}` with defaults, `varargs`,
 `kwargs` and introspection attributes; `{% call %}` / `caller()`. Without a
-loader those tags are `error.NoLoader`, never a quiet nothing. What remains
-unimplemented (i18n, the `{% autoescape %}` block, eight filters) is a
-compile error naming it.
+loader those tags are `error.NoLoader`, never a quiet nothing.
 
 ## Two things a caller must decide, and this module refuses to guess
 
@@ -100,9 +98,8 @@ deliberate and is the module's one behavioural divergence in the default path:
 for configuration output, an empty string where an IP address belonged is worse
 than a failed render. Pass `.undefined_policy = .lenient` to get the reference's
 behaviour on attribute access and arithmetic; a few operations still refuse an
-undefined value under both policies (`~`, `|length`), which SPEC's divergence
-table names. `x is defined`, `x is undefined` and `x|default(…)` keep
-working under both policies.
+undefined value under both policies (`~`, `|length`). `x is defined`, `x is undefined` 
+and `x|default(…)` keep working under both policies.
 
 Autoescaping is off unless you ask for it, and there is no guessing from a file
 extension (this module has no loader). With it on, `|safe` marks a string as
@@ -110,8 +107,7 @@ markup, `|escape` produces markup, and markup propagates through `~`, `+`,
 `|join` and the case-changing filters exactly as markupsafe's `Markup` does. A
 filter *argument* spliced into a markup result is escaped first, so `|safe` is
 the only thing that puts context data in the output raw — with one inherited
-exception, `|indent` with a string width, which the reference splices raw too
-(SPEC §5).
+exception, `|indent` with a string width.
 
 ## Composition
 

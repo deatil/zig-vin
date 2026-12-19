@@ -78,7 +78,7 @@ pub fn fFormat(ctx: *Ctx, input: Value, args: Args) Error!Value {
         if (pos < fmt.len and fmt[pos] == '*') {
             if (spec.mapping_key != null) return error.BadArgument;
             const width_arg = try nextFormatArg(args, &arg_index);
-            const width_int = try args_mod.intArg(width_arg, 0);
+            const width_int = try args_mod.integerArg(width_arg, 0);
             if (width_int < 0) {
                 spec.left = true;
                 spec.width = @intCast(-@as(i128, width_int));
@@ -96,7 +96,7 @@ pub fn fFormat(ctx: *Ctx, input: Value, args: Args) Error!Value {
             if (pos < fmt.len and fmt[pos] == '*') {
                 if (spec.mapping_key != null) return error.BadArgument;
                 const precision_arg = try nextFormatArg(args, &arg_index);
-                const precision_int = try args_mod.intArg(precision_arg, 0);
+                const precision_int = try args_mod.integerArg(precision_arg, 0);
                 // Python treats a negative dynamic precision as omitted.
                 if (precision_int >= 0) spec.precision = @intCast(precision_int);
                 pos += 1;
@@ -165,26 +165,26 @@ fn formatField(ctx: *Ctx, v: Value, spec: FormatSpec) ![]const u8 {
             try value.reprTo(&aw.writer, v2);
         },
         'c' => {
-            const codepoint = try args_mod.intArg(v, 0);
+            const codepoint = try args_mod.integerArg(v, 0);
             if (codepoint < 0 or codepoint > 0x10ffff) return error.BadArgument;
             var bytes: [4]u8 = undefined;
             const len = try std.unicode.utf8Encode(@intCast(codepoint), &bytes);
             try aw.writer.writeAll(bytes[0..len]);
         },
         'd', 'i', 'u' => {
-            const n = try args_mod.intArg(v, 0);
+            const n = try args_mod.integerArg(v, 0);
             try writeInteger(&aw.writer, n, 10, false, spec);
         },
         'o' => {
-            const n = try args_mod.intArg(v, 0);
+            const n = try args_mod.integerArg(v, 0);
             try writeInteger(&aw.writer, n, 8, false, spec);
         },
         'x' => {
-            const n = try args_mod.intArg(v, 0);
+            const n = try args_mod.integerArg(v, 0);
             try writeInteger(&aw.writer, n, 16, false, spec);
         },
         'X' => {
-            const n = try args_mod.intArg(v, 0);
+            const n = try args_mod.integerArg(v, 0);
             try writeInteger(&aw.writer, n, 16, true, spec);
         },
         'f', 'F', 'e', 'E', 'g', 'G' => {

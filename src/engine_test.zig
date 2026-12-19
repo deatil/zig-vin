@@ -52,22 +52,6 @@ test "an unknown test is a compile error too" {
     try testing.expectError(error.TemplateSyntaxError, env.parse("{% if x is nosuchtest %}{% endif %}"));
 }
 
-test "the tags that remain unimplemented are named as such, not as typos" {
-    const gpa = testing.allocator;
-    var env = try vin.Environment.init(gpa, .{});
-    defer env.deinit();
-    for ([_][]const u8{
-        "{% trans %}hi{% endtrans %}",
-        "{% autoescape true %}{% endautoescape %}",
-    }) |src| {
-        var diag: vin.Diagnostic = .{};
-        env.withDiag(&diag);
-
-        try testing.expectError(error.TemplateSyntaxError, env.parse(src));
-        try testing.expect(std.mem.find(u8, diag.message(), "unknown tag") != null);
-    }
-}
-
 test "a composition tag without a loader is a named error, not a silent nothing" {
     const gpa = testing.allocator;
     var env = try vin.Environment.init(gpa, .{});

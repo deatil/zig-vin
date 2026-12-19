@@ -192,6 +192,7 @@ pub const Loop = struct {
     index0: usize = 0,
     depth0: usize = 0,
     last_changed: ?[]const Value = null,
+    rec: ?*const anyopaque = null,
 };
 
 /// A missing name, or the result of an operation the reference implementation
