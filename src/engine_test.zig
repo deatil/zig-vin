@@ -762,3 +762,47 @@ test "wordcount, striptags and urlencode answer what the reference answers" {
         try testing.expectEqualStrings(c.want, out);
     }
 }
+
+test "super.super() reaches two definitions up" {
+    const gpa = testing.allocator;
+    var map: vin.MapLoader = .{ .entries = &.{
+        .{ .name = "base", .source = "[{% block b %}A{% endblock %}]" },
+        .{ .name = "mid", .source = "{% extends 'base' %}{% block b %}M{{ super() }}{% endblock %}" },
+        .{ .name = "leaf", .source = "{% extends 'mid' %}{% block b %}L{{ super.super() }}|{{ super() }}{% endblock %}" },
+        .{ .name = "leaf3", .source = "{% extends 'mid' %}{% block b %}{{ super.super.super() }}{% endblock %}" },
+    } };
+    var env = try vin.Environment.initWithLoader(gpa, .{}, map.loader());
+    defer env.deinit();
+    const out = try env.renderTemplateString("{% extends 'leaf' %}", .{ .map = .{ .pairs = &.{} } });
+    defer gpa.free(out);
+    try testing.expectEqualStrings("[LA|MA]", out);
+    // Three levels up from a block that has two parents: no such definition.
+    try testing.expectError(error.BlockError, env.renderTemplateString("{% extends 'leaf3' %}", .{ .map = .{ .pairs = &.{} } }));
+}
+
+test "autoescape block: a per-region switch, as the reference" {
+    const gpa = testing.allocator;
+    const Case = struct { src: []const u8, ae: bool, want: []const u8 };
+    for ([_]Case{
+        .{ .src = "{% autoescape true %}{{ '<a>' }}{% endautoescape %}|{{ '<a>' }}", .ae = false, .want = "&lt;a&gt;|<a>" },
+        .{ .src = "{% autoescape false %}{{ '<b>' }}{% endautoescape %}|{{ '<b>' }}", .ae = true, .want = "<b>|&lt;b&gt;" },
+        // A macro defined outside keeps the environment's setting ...
+        .{ .src = "{% macro m() %}{{ '<m>' }}{% endmacro %}{% autoescape true %}{{ m() }}{{ '<n>' }}{% endautoescape %}", .ae = false, .want = "<m>&lt;n&gt;" },
+        .{ .src = "{% macro m() %}{{ '<m>' }}{% endmacro %}{% autoescape false %}{{ m() }}{% endautoescape %}", .ae = true, .want = "&lt;m&gt;" },
+        // ... one defined inside follows the caller's.
+        .{ .src = "{% autoescape true %}{% macro m() %}{{ '<m>' }}{% endmacro %}{{ m() }}{% endautoescape %}", .ae = false, .want = "&lt;m&gt;" },
+        .{ .src = "{% autoescape true %}{% autoescape false %}{{ '<a>' }}{% endautoescape %}{{ '<b>' }}{% endautoescape %}", .ae = false, .want = "<a>&lt;b&gt;" },
+        .{ .src = "{% autoescape true %}{% for i in [1,2] %}{{ '<x>' ~ i }}{% endfor %}{% endautoescape %}", .ae = false, .want = "&lt;x&gt;1&lt;x&gt;2" },
+        .{ .src = "{% autoescape true %}{% set s %}<i>{% endset %}{{ s }}{{ s|safe }}{% endautoescape %}", .ae = false, .want = "<i><i>" },
+        // The truth value of a run-time expression decides.
+        .{ .src = "{% set a = 1 %}{% autoescape a %}{{ v }}{% endautoescape %}", .ae = false, .want = "&lt;a&gt;" },
+        .{ .src = "{% set a = 0 %}{% autoescape a %}{{ v }}{% endautoescape %}", .ae = true, .want = "<a>" },
+    }) |c| {
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        const ctx = try vin.valueFrom(arena.allocator(), .{ .v = "<a>" });
+        const out = try renderWith(gpa, .{ .autoescape = c.ae }, c.src, ctx);
+        defer gpa.free(out);
+        try testing.expectEqualStrings(c.want, out);
+    }
+}

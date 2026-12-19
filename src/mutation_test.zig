@@ -47,6 +47,13 @@ fn runCases(cases: []const Case) !void {
     try testing.expectEqual(@as(usize, 0), failed);
 }
 
+fn expectAnyError(env: *vin.Environment, src: []const u8) !void {
+    if (env.renderTemplateString(src, .{ .map = .{ .pairs = &.{} } })) |o| {
+        testing.allocator.free(o);
+        return error.TestUnexpectedResult;
+    } else |_| {}
+}
+
 test "urlize check" {
     try runCases(&.{
         .{ .tpl = "{{ t|urlize }}", .t = "http://a_b.com", .want = "<a href=\"http://a_b.com\" rel=\"noopener\">http://a_b.com</a>" },
@@ -101,4 +108,38 @@ test "autoescape regions across macros, loops, includes and super()" {
         .{ .tpl = "{% macro m() %}{% autoescape caller() %}x{% endautoescape %}{% endmacro %}{% call m() %}1{% endcall %}", .want = "x" },
         .{ .tpl = "{{ ['<'] | pprint }}", .opts = .{ .autoescape = true }, .want = "[&#39;&lt;&#39;]" },
     });
+}
+
+test "super.super() is only the argument-less chain of super inside a block" {
+    const gpa = testing.allocator;
+    var map: vin.MapLoader = .{ .entries = &.{
+        .{ .name = "base", .source = "[{% block b %}A{% endblock %}]" },
+        .{ .name = "mid", .source = "{% extends 'base' %}{% block b %}M{{ super() }}{% endblock %}" },
+        .{ .name = "mid2", .source = "{% extends 'mid' %}{% block b %}N{{ super() }}{% endblock %}" },
+        .{ .name = "ok3", .source = "{% extends 'mid2' %}{% block b %}{{ super.super.super() }}{% endblock %}" },
+        .{ .name = "pos", .source = "{% extends 'mid2' %}{% block b %}{{ super.super(1) }}{% endblock %}" },
+        .{ .name = "kw", .source = "{% extends 'mid2' %}{% block b %}{{ super.super(a=1) }}{% endblock %}" },
+        .{ .name = "star", .source = "{% extends 'mid2' %}{% block b %}{{ super.super(*[1]) }}{% endblock %}" },
+        .{ .name = "dstar", .source = "{% extends 'mid2' %}{% block b %}{{ super.super(**{'a': 1}) }}{% endblock %}" },
+        .{ .name = "other", .source = "{% extends 'mid2' %}{% block b %}{{ super.foo() }}{% endblock %}" },
+        .{ .name = "mid_attr", .source = "{% extends 'mid2' %}{% block b %}{{ super.bar.super() }}{% endblock %}" },
+    } };
+    var env = try vin.Environment.initWithLoader(gpa, .{}, map.loader());
+    defer env.deinit();
+    const ctx: vin.Value = .{ .map = .{ .pairs = &.{} } };
+    const ok = try env.renderTemplateString("{% extends 'ok3' %}", ctx);
+    defer gpa.free(ok);
+    try testing.expectEqualStrings("[A]", ok);
+    for ([_][]const u8{ "pos", "kw", "star", "dstar", "other", "mid_attr" }) |n| {
+        var src_buf: [64]u8 = undefined;
+        const src = try std.fmt.bufPrint(&src_buf, "{{% extends '{s}' %}}", .{n});
+        try expectAnyError(&env, src);
+    }
+
+    var env2 = try vin.Environment.init(gpa, .{});
+    defer env2.deinit();
+    if (env2.renderTemplateString("{{ super.super() }}", ctx)) |o| {
+        gpa.free(o);
+        return error.TestUnexpectedResult;
+    } else |e| try testing.expect(e != error.BlockError);
 }
