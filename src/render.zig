@@ -95,7 +95,7 @@ pub const RecursiveLoop = struct {
     def: ast.For,
     captured: []const *Frame,
     keep_context: bool,
-    ae: bool,
+    autoescape: bool,
     chain: *const Chain,
     prelude: bool,
 };
@@ -148,7 +148,7 @@ pub fn render(
     var r: Renderer = .{
         .arena = arena,
         .io = io,
-        .ae = opts.autoescape,
+        .autoescape = opts.autoescape,
         .opts = opts,
         .lookup = lookup,
         .out = &tw,
@@ -170,7 +170,7 @@ pub const TemplateWriter = args_mod.TemplateWriter;
 pub const Renderer = struct {
     arena: Allocator,
     io: Io,
-    ae: bool,
+    autoescape: bool,
     opts: Options,
     lookup: Lookup,
     out: *TemplateWriter,
@@ -376,9 +376,9 @@ pub const Renderer = struct {
             .generic => |g| try self.renderGeneric(g),
             .autoescape => |a| {
                 const enabled = try self.truthy(a.enabled, a.line);
-                const saved = self.ae;
-                self.ae = enabled;
-                defer self.ae = saved;
+                const saved = self.autoescape;
+                self.autoescape = enabled;
+                defer self.autoescape = saved;
                 try self.pushFrame();
                 defer self.pop();
                 try self.renderNodes(a.body);
@@ -570,7 +570,7 @@ pub const Renderer = struct {
         };
         self.out = saved;
         self.out.written = sub.written;
-        return .{ .string = .{ .bytes = aw.written(), .safe = self.ae } };
+        return .{ .string = .{ .bytes = aw.written(), .safe = self.autoescape } };
     }
 
     /// `self` — every block of the current chain as a callable, resolved the
@@ -661,14 +661,14 @@ pub const Renderer = struct {
     pub fn renderNested(self: *Renderer, unit: *Unit, with_context: bool) Error!void {
         const saved_ctx = self.context;
         const saved_self = self.self_ns;
-        const saved_ae = self.ae;
+        const saved_autoescape = self.autoescape;
         defer {
             self.context = saved_ctx;
             self.self_ns = saved_self;
-            self.ae = saved_ae;
+            self.autoescape = saved_autoescape;
         }
         self.self_ns = null;
-        self.ae = self.opts.autoescape;
+        self.autoescape = self.opts.autoescape;
 
         var frames: std.ArrayList(*Frame) = .empty;
         if (with_context) {
@@ -784,16 +784,16 @@ pub const Renderer = struct {
     ) Error!void {
         const saved_ctx = self.context;
         const saved_self = self.self_ns;
-        const saved_ae = self.ae;
+        const saved_autoescape = self.autoescape;
         defer {
             self.context = saved_ctx;
             self.self_ns = saved_self;
-            self.ae = saved_ae;
+            self.autoescape = saved_autoescape;
         }
 
         self.context = .{ .map = .{ .pairs = &.{} } };
         self.self_ns = null;
-        self.ae = self.opts.autoescape;
+        self.autoescape = self.opts.autoescape;
 
         const child_frame = try self.newFrame();
 
@@ -856,9 +856,9 @@ pub const Renderer = struct {
         const saved_chain = self.chain;
         const saved_prelude = self.prelude;
         const saved_self = self.self_ns;
-        const saved_ae = self.ae;
+        const saved_autoescape = self.autoescape;
 
-        if (!def.in_autoescape_region) self.ae = self.opts.autoescape;
+        if (!def.in_autoescape_region) self.autoescape = self.opts.autoescape;
         if (!impl.keep_context) self.context = .{ .map = .{ .pairs = &.{} } };
         self.chain = impl.chain;
         self.prelude = false;
@@ -873,7 +873,7 @@ pub const Renderer = struct {
             self.chain = saved_chain;
             self.prelude = saved_prelude;
             self.self_ns = saved_self;
-            self.ae = saved_ae;
+            self.autoescape = saved_autoescape;
         }
 
         if (impl.block_body == null) try self.bindMacroArgs(def, params_frame, args, ref.name, line);
@@ -889,7 +889,7 @@ pub const Renderer = struct {
         self.out.written = sink.written;
         result catch |err| return self.failInTemplate(impl.template_name, err);
 
-        return .{ .string = .{ .bytes = aw.written(), .safe = saved_ae } };
+        return .{ .string = .{ .bytes = aw.written(), .safe = saved_autoescape } };
     }
 
     pub fn bindMacroArgs(
@@ -963,7 +963,7 @@ pub const Renderer = struct {
         const result = self.renderNodes(body);
         self.out = saved;
         try result;
-        const text: Value = .{ .string = .{ .bytes = aw.written(), .safe = self.ae } };
+        const text: Value = .{ .string = .{ .bytes = aw.written(), .safe = self.autoescape } };
         return if (filter) |f| self.evalWithBlockInput(f, text) else text;
     }
 
@@ -1067,7 +1067,7 @@ pub const Renderer = struct {
                 .def = f,
                 .captured = try self.arena.dupe(*Frame, self.frames.items),
                 .keep_context = !self.in_module,
-                .ae = self.ae,
+                .autoescape = self.autoescape,
                 .chain = self.chain,
                 .prelude = self.prelude,
             };
@@ -1105,12 +1105,12 @@ pub const Renderer = struct {
 
         const frames = try self.framesFrom(rec_def.captured);
         const saved_ctx = self.context;
-        const saved_ae = self.ae;
+        const saved_autoescape = self.autoescape;
         const saved_self = self.self_ns;
         const saved_chain = self.chain;
         const saved_prelude = self.prelude;
         if (!rec_def.keep_context) self.context = .{ .map = .{ .pairs = &.{} } };
-        self.ae = rec_def.ae;
+        self.autoescape = rec_def.autoescape;
         self.chain = rec_def.chain;
         self.prelude = rec_def.prelude;
         self.self_ns = null;
@@ -1118,7 +1118,7 @@ pub const Renderer = struct {
         defer {
             _ = self.swapFrames(saved_frames);
             self.context = saved_ctx;
-            self.ae = saved_ae;
+            self.autoescape = saved_autoescape;
             self.self_ns = saved_self;
             self.chain = saved_chain;
             self.prelude = saved_prelude;
@@ -1137,7 +1137,7 @@ pub const Renderer = struct {
         self.out = saved_out;
         self.out.written = sink.written;
         try result;
-        return .{ .string = .{ .bytes = aw.written(), .safe = self.ae } };
+        return .{ .string = .{ .bytes = aw.written(), .safe = self.autoescape } };
     }
 
     pub fn bindTarget(self: *Renderer, t: ast.Target, item: Value) Error!void {
@@ -1215,7 +1215,7 @@ pub const Renderer = struct {
             return;
         }
 
-        if (!self.ae or (v == .string and v.string.safe)) {
+        if (!self.autoescape or (v == .string and v.string.safe)) {
             // A plain string needs no formatting at all — write it straight
             // through, the same short-circuit `value.strAlloc` already takes,
             // instead of copying it into a throwaway arena buffer first.
@@ -1277,7 +1277,7 @@ pub const Renderer = struct {
             .binop => |b| {
                 const lhs = try self.eval(b.lhs, line);
                 const rhs = try self.eval(b.rhs, line);
-                if (b.op == .concat) return value.concat(self.arena, &.{ lhs, rhs }, self.ae);
+                if (b.op == .concat) return value.concat(self.arena, &.{ lhs, rhs }, self.autoescape);
                 return value.binary(self.arena, b.op, lhs, rhs) catch |err| return self.opError(line, err);
             },
             .neg => |inner| {
@@ -1430,7 +1430,7 @@ pub const Renderer = struct {
         return .{
             .arena = self.arena,
             .io = self.io,
-            .autoescape = self.ae,
+            .autoescape = self.autoescape,
             .diag = self.diag,
             .strict = self.opts.undefined_policy == .strict,
             .user = self,
@@ -1446,19 +1446,7 @@ pub const Renderer = struct {
 
     pub fn callFilterThunk(ctx: *args_mod.Ctx, name: []const u8, input: Value, args: args_mod.Args) Error!Value {
         const self: *Renderer = @ptrCast(@alignCast(@constCast(ctx.user)));
-        return self.applyFilter(name, input, args, 0) catch |e| switch (e) {
-            error.OutOfMemory => error.OutOfMemory,
-            error.UndefinedValue => error.UndefinedValue,
-            error.TypeMismatch => error.TypeMismatch,
-            error.DivisionByZero => error.DivisionByZero,
-            error.OutOfRange => error.OutOfRange,
-            error.BadArgument => error.BadArgument,
-            error.Unsupported => error.Unsupported,
-            // Everything a nested filter can raise that the filter ABI has no
-            // word for collapses to BadArgument; the diagnostic already carries
-            // the real reason.
-            else => error.BadArgument,
-        };
+        return self.applyFilter(name, input, args, 0) catch |e| narrowError(e);
     }
 
     pub fn callTestThunk(ctx: *args_mod.Ctx, name: []const u8, input: Value, args: args_mod.Args) Error!bool {
@@ -1645,7 +1633,7 @@ pub const Renderer = struct {
         try result;
         return .{ .string = .{
             .bytes = aw.written(),
-            .safe = self.ae,
+            .safe = self.autoescape,
         } };
     }
 
