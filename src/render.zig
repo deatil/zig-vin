@@ -1437,6 +1437,7 @@ pub const Renderer = struct {
             .callFilter = callFilterThunk,
             .callTest = callTestThunk,
             .callGlobal = callGlobalThunk,
+            .callValue = callValueThunk,
             .hasFilter = hasFilterThunk,
             .hasTest = hasTestThunk,
             .hasGlobal = hasGlobalThunk,
@@ -1476,20 +1477,22 @@ pub const Renderer = struct {
 
     pub fn hasFilterThunk(ctx: *args_mod.Ctx, name: []const u8) bool {
         const self: *Renderer = @ptrCast(@alignCast(@constCast(ctx.user)));
-        _ = self.lookup.filter(self.lookup.ctx, name) orelse return false;
-        return true;
+        return self.lookup.filter(self.lookup.ctx, name) != null;
     }
 
     pub fn hasTestThunk(ctx: *args_mod.Ctx, name: []const u8) bool {
         const self: *Renderer = @ptrCast(@alignCast(@constCast(ctx.user)));
-        _ = self.lookup.test_fn(self.lookup.ctx, name) orelse return false;
-        return true;
+        return self.lookup.test_fn(self.lookup.ctx, name) != null;
     }
 
     pub fn hasGlobalThunk(ctx: *args_mod.Ctx, name: []const u8) bool {
         const self: *Renderer = @ptrCast(@alignCast(@constCast(ctx.user)));
-        _ = self.lookup.global(self.lookup.ctx, name) orelse return false;
-        return true;
+        return self.lookup.global(self.lookup.ctx, name) != null;
+    }
+
+    pub fn callValueThunk(ctx: *args_mod.Ctx, input: Value, args: args_mod.Args) Error!Value {
+        const self: *Renderer = @ptrCast(@alignCast(@constCast(ctx.user)));
+        return self.callValue(input, args, 0) catch |e| narrowError(e);
     }
 
     pub fn applyFilter(self: *Renderer, name: []const u8, input: Value, args: args_mod.Args, line: usize) Error!Value {
@@ -1562,13 +1565,49 @@ pub const Renderer = struct {
         return self.callValue(callee, args, c.line);
     }
 
-    /// Call a macro or a host function value; anything else is not callable.
-    pub fn callValue(self: *Renderer, callee: Value, args: args_mod.Args, line: usize) Error!Value {
-        switch (callee) {
+    /// Call a macro, anything else is not callable.
+    pub fn callValue(self: *Renderer, input: Value, args: args_mod.Args, line: usize) Error!Value {
+        switch (input) {
             .macro => |m| return self.callMacro(m, args, line),
             .loop => |l| return self.recurseLoop(l, args, line),
-            else => return self.fail(line, "'{s}' object is not callable", .{callee.typeName()}, error.NotCallable),
+            .callable => |c| return self.callCallable(c, args, line),
+            .caller => |c| return self.callCaller(c, args, line),
+            else => return self.fail(line, "'{s}' object is not callable", .{input.typeName()}, error.NotCallable),
         }
+    }
+
+    pub fn callCallable(self: *Renderer, callable: value.Callable, args: args_mod.Args, line: usize) Error!Value {
+        if (callable.call) |call_fn| {
+            var ctx = self.newCtx();
+            return call_fn(callable.ctx, &ctx, args) catch |err| {
+                return self.fail(line, "value function call fail", .{}, err);
+            };
+        }
+
+        return self.fail(line, "value not callable", .{}, error.NotCallable);
+    }
+
+    pub fn callCaller(self: *Renderer, caller: value.Caller, args: args_mod.Args, line: usize) Error!Value {
+        var ctx = self.newCtx();
+        return caller.call(&ctx, args) catch |err| {
+            return self.fail(line, "value function caller fail", .{}, err);
+        };
+    }
+
+    pub fn narrowError(e: Error) Error {
+        return switch (e) {
+            error.OutOfMemory => error.OutOfMemory,
+            error.UndefinedValue => error.UndefinedValue,
+            error.TypeMismatch => error.TypeMismatch,
+            error.DivisionByZero => error.DivisionByZero,
+            error.OutOfRange => error.OutOfRange,
+            error.BadArgument => error.BadArgument,
+            error.Unsupported => error.Unsupported,
+            error.TooDeep => error.TooDeep,
+            error.RenderBudgetExceeded => error.RenderBudgetExceeded,
+            error.NotCallable => error.NotCallable,
+            else => error.BadArgument,
+        };
     }
 
     pub fn doBlock(self: *Renderer, args: args_mod.Args, line: usize) Error!Value {

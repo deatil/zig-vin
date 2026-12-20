@@ -2699,7 +2699,21 @@ fn greet_testdata_fn(ctx: *vin.Ctx, args: vin.Args) vin.Error!vin.Value {
 }
 
 fn greet_test_fn(ctx: *vin.Ctx, _: vin.Args) vin.Error!vin.Value {
-    const out = try ctx.arena.print("{},{},{},{},{},{}|{s},{},{s}", .{ 
+    const r: *vin.Renderer = @ptrCast(@alignCast(@constCast(ctx.user)));
+
+    var ba: TestCaller = .{};
+    const val: vin.Value = .fromCallable(.{
+        .ctx = &ba,
+        .call = TestCaller.test_fn,
+    });
+
+    const val2: vin.Value = .fromCaller(.{
+        .call = test_caller_fn,
+    });
+
+    const bound = r.resolve("m");
+
+    const out = try ctx.arena.print("{},{},{},{},{},{}|{s},{},{s}|{s},{s},{s}", .{ 
         ctx.hasFilter(ctx, "center"), ctx.hasFilter(ctx, "abc"), 
         ctx.hasTest(ctx, "eq"), ctx.hasTest(ctx, "abc"), 
         ctx.hasGlobal(ctx, "cycler"), ctx.hasGlobal(ctx, "abc"), 
@@ -2707,6 +2721,10 @@ fn greet_test_fn(ctx: *vin.Ctx, _: vin.Args) vin.Error!vin.Value {
         try ctx.toStr(try ctx.callFilter(ctx, "upper", .fromString("test123"), .{})), 
         try ctx.callTest(ctx, "integer", .fromInt(22), .{}), 
         try ctx.toStr(try ctx.callGlobal(ctx, "testdata", .{ .pos = &.{ .fromString("test223") }})), 
+
+        try ctx.toStr(try ctx.call(val, .{ .pos = &.{ .fromString("test223") }})), 
+        try ctx.toStr(try ctx.call(val2, .{ .pos = &.{ .fromString("test225") }})), 
+        try ctx.toStr(try ctx.call(bound, .{})), 
     });
     return .{ .string = .{ .bytes = out, .safe = false } };
 }
@@ -2722,11 +2740,11 @@ test "Env function ctx test" {
     try env.addGlobal("testdata", greet_testdata_fn);
     try env.addGlobal("greet", greet_test_fn);
 
-    var tpl = try env.parse(">{{ greet() }}");
+    var tpl = try env.parse("{% macro m() %}{{ '<m>' }}{% endmacro %}>{{ greet() }}");
     defer tpl.deinit();
 
     const ctx = try vin.valueFrom(alloc, .{});
     const out = try tpl.render(ctx);
 
-    try testing.expectEqualStrings(">true,false,true,false,true,false|TEST123,true,test223", out);
+    try testing.expectEqualStrings(">true,false,true,false,true,false|TEST123,true,test223|test223,test225,<m>", out);
 }

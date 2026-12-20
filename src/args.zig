@@ -45,9 +45,15 @@ pub const Ctx = struct {
     callFilter: *const fn (ctx: *Ctx, name: []const u8, input: Value, args: Args) errors.Error!Value,
     callTest: *const fn (ctx: *Ctx, name: []const u8, input: Value, args: Args) errors.Error!bool,
     callGlobal: *const fn (ctx: *Ctx, name: []const u8, args: Args) errors.Error!Value,
+    callValue: *const fn (ctx: *Ctx, input: Value, args: Args) errors.Error!Value,
     hasFilter: *const fn (ctx: *Ctx, name: []const u8) bool,
     hasTest: *const fn (ctx: *Ctx, name: []const u8) bool,
     hasGlobal: *const fn (ctx: *Ctx, name: []const u8) bool,
+
+    // for call value
+    pub fn call(self: *Ctx, input: Value, args: Args) errors.Error!Value {
+        return self.callValue(self, input, args);
+    }
 
     /// `str(v)`, refusing undefined when the policy is strict. This is the one
     /// place the undefined policy reaches the filter library.
