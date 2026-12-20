@@ -18,7 +18,7 @@ pub const Args = struct {
     keyword: []const Kwarg = &.{},
     /// `f(*args)`
     star: ?*const Expr = null,
-    /// `f{**args}`
+    /// `f(**args)`
     dstar: ?*const Expr = null,
 };
 
