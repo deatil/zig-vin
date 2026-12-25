@@ -292,7 +292,7 @@ pub const Environment = struct {
 
         return .{
             .gpa = self.gpa,
-            .arena = arena,
+            .arena = .init(self.gpa),
             .io = self.io,
             .parsed = parsed,
             .env = self,
